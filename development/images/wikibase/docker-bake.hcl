@@ -36,8 +36,8 @@ variable "MEDIAWIKI" {
     # The updater reads the version from that branch's source and pins its commit.
     ref           = "refs/heads/REL1_47"
     repo          = "https://github.com/wikimedia/mediawiki.git"
-    commit        = "7fd765c053fb54d3aa0aeafcce1ba870d41aac9e"
-    version       = "1.47.0-beta"
+    commit        = "86c70b14d84141bb808cb9af62f222f06da2ddbb"
+    version       = "1.47.0-rc.1"
     release_notes = "https://phabricator.wikimedia.org/source/mediawiki/browse/{branch}/RELEASE-NOTES-{line}"
   }
 }
@@ -60,7 +60,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.37-apache-bookworm"
+    tag    = "8.5.13-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }

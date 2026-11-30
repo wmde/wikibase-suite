@@ -6,7 +6,7 @@ services:
   # --------------------------------------------------
 
   wikibase:
-    image: wikibase/wikibase:8
+    image: wikibase/wikibase:9
     depends_on:
       mysql:
         condition: service_healthy
@@ -42,7 +42,7 @@ services:
       start_period: 5m
 
   wikibase-jobrunner:
-    image: wikibase/wikibase:8
+    image: wikibase/wikibase:9
     command: jobrunner
     environment:
       WIKIMEDIA_OAUTH_CONSUMER_TOKEN: ${WIKIMEDIA_OAUTH_CONSUMER_TOKEN:-}

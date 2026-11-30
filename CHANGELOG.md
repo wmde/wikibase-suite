@@ -1,8 +1,12 @@
-# Unreleased
+# 9.0.0 (2026-11-30)
 
 ## Changes
 
-- Suite containers can use the configured public Wikibase and Query Service hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
+- Moves the Wikibase and Wikibase jobrunner services to the `wikibase/wikibase:9` image.
+
+## Dependency updates
+
+- WBS Tools image from wikibase/wbs-tools:1.0.1 to wikibase/wbs-tools:1.0.2.
 
 # 8.0.1 (2026-09-03)
 
