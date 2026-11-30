@@ -198,6 +198,7 @@ jobs:
       - assemble
     if: >-
       always() &&
+      github.workflow == 'Build and Test' &&
       needs.setup.outputs.should_skip != 'true' &&
       needs.build.result == 'success' &&
       (needs.assemble.result == 'success' || needs.assemble.result == 'skipped') &&
