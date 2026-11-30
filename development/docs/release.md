@@ -68,3 +68,9 @@ Local releases default to `linux/amd64`. Use `--platform linux/amd64,linux/arm64
 After tests pass, the local command prints a `--publish` command for retrying publication from the same images. Actions can rerun failed publication jobs. This stage trusts its caller's completed tests; it does not search earlier runs or store test receipts. Existing version tags must match the source digest and are never overwritten. `update` remains a separate preparation command.
 
 If image publication succeeded and only the Docker Hub descriptions need to be refreshed, run **Publish Image Documentation** in GitHub Actions. Select the branch with the intended READMEs and any workflow fixes. This updates the descriptions for all images without building images or creating tags.
+
+## Preview installers
+
+Standalone **Build and Test** runs publish previews for same-repository PRs and for push or manual runs on `main` and `release/wbs-X`. Once every image in the CI run has built, the publisher records the source commit and image digests in a manifest. Integration tests continue independently, so a preview can be available while tests are still running.
+
+The **Publish Installer** job summary lists a pinned build link and a moving link such as `/pr-N` or `/branch-release-wbs-X`. The moving link advances when the built commit is still the ref's head. Each bootstrap uses the pinned manifest for the build it serves. To pick up a new preview, reinstall a disposable staging instance from the moving link.
