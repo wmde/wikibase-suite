@@ -79,6 +79,15 @@ jobs:
       (startsWith(inputs.target, 'pr-') || startsWith(inputs.target, 'branch:'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      deployments: write
+    env:
+      PREVIEW_TARGET: ${{ inputs.target }}
+      SOURCE_COMMIT: ${{ inputs.commit }}
+      BUILD_TAG: ${{ inputs.build_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,29 +103,69 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
-          PREVIEW_TARGET: ${{ inputs.target }}
-          SOURCE_COMMIT: ${{ inputs.commit }}
-          BUILD_TAG: ${{ inputs.build_tag }}
         run: .github/scripts/publish-installer.sh prepare-preview
       - name: Publish preview installer
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
         run: .github/scripts/publish-installer.sh dispatch-preview
       - name: Summarize preview installer
+        id: preview_links
         run: |
-          payload="$RUNNER_TEMP/wikibase-suite-installer/preview-dispatch.json"
-          if [[ "$(jq -r '.client_payload.pr // 0' "$payload")" != 0 ]]; then
-            alias="pr-$(jq -r '.client_payload.pr' "$payload")"
+          if [[ "$PREVIEW_TARGET" == pr-* ]]; then
+            alias="$PREVIEW_TARGET"
+            pr="${PREVIEW_TARGET#pr-}"
+            preview_query="pr=$pr"
+            echo "pr=$pr" >> "$GITHUB_OUTPUT"
           else
-            alias="branch-$(jq -r '.client_payload.branch | gsub("/"; "-")' "$payload")"
+            branch="${PREVIEW_TARGET#branch:}"
+            alias="branch-${branch//\//-}"
+            preview_query="branch=$branch"
           fi
-          pinned="$alias-$(jq -r '.client_payload.commit[0:12]' "$payload")-$(jq -r '.client_payload.buildId' "$payload")"
+          pages_url="https://wmde.github.io/wikibase-suite-install"
+          page="$pages_url/preview/?$preview_query"
+          pinned="$alias-${SOURCE_COMMIT:0:12}-${BUILD_TAG#dev-}"
+          echo "page=$page" >> "$GITHUB_OUTPUT"
           {
             echo '### Preview installer'
             echo
-            echo "Pinned build: https://wmde.github.io/wikibase-suite-install/$pinned"
-            echo "Moving link: https://wmde.github.io/wikibase-suite-install/$alias"
+            echo "Pinned build: $pages_url/$pinned"
+            echo "Moving link: $pages_url/$alias"
+            echo "Preview page: $page"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Link the installer preview on the pull request
+        if: steps.preview_links.outputs.pr != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.preview_links.outputs.pr }}
+          PREVIEW_PAGE: ${{ steps.preview_links.outputs.page }}
+        run: |
+          set -euo pipefail
+          environment="Installer preview (PR #$PR_NUMBER)"
+          deployments="repos/$GITHUB_REPOSITORY/deployments"
+          deployment_id="$(gh api "$deployments" --method GET -f environment="$environment" \
+            -F per_page=1 --jq '.[0].id // empty')"
+          if [[ -n "$deployment_id" ]]; then
+            state="$(gh api "$deployments/$deployment_id/statuses" --method GET \
+              -F per_page=1 --jq '.[0].state // empty')"
+            if [[ "$state" == success ]]; then exit 0; fi
+          fi
+
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 3 --max-time 5 --output /dev/null "$PREVIEW_PAGE"
+          pr_head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq 'select(.state == "open") | .head.sha')"
+          if [[ "$pr_head" != "$SOURCE_COMMIT" ]]; then exit 0; fi
+
+          # Keep one stable PR link. Pages already advances the installer alias.
+          if [[ -z "$deployment_id" ]]; then
+            deployment_id="$(gh api "$deployments" --method POST -f ref="$SOURCE_COMMIT" \
+              -f environment="$environment" -F auto_merge=false -F 'required_contexts[]' \
+              -F transient_environment=true --jq '.id')"
+          fi
+          gh api "$deployments/$deployment_id/statuses" --method POST --silent \
+            -f state=success -f description='Preview installer available' -f environment_url="$PREVIEW_PAGE" \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   publish-release:
     if: >-
