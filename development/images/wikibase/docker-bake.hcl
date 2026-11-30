@@ -60,7 +60,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.36-apache-bookworm"
+    tag    = "8.3.37-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }
@@ -98,15 +98,12 @@ target "wikibase" {
 
 target "wikibase-release" {
   inherits = ["wikibase-base"]
-  tags = distinct(flatten(concat(
-    [
-      image_tags(IMAGE_VERSION),
-      image_tags(split(".", IMAGE_VERSION)[0]),
-      image_tags(join(".", slice(split(".", IMAGE_VERSION), 0, 2))),
-      image_tags("mw${MEDIAWIKI.version}")
-    ],
-    [for tag in TAGS : image_tags(tag)]
-  )))
+  tags = distinct(flatten([
+    image_tags(IMAGE_VERSION),
+    image_tags(split(".", IMAGE_VERSION)[0]),
+    image_tags(join(".", slice(split(".", IMAGE_VERSION), 0, 2))),
+    image_tags("mw${MEDIAWIKI.version}")
+  ]))
 }
 
 group "default" {
