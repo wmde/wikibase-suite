@@ -233,7 +233,7 @@ jobs:
           else
             target="branch:$SOURCE_BRANCH"
           fi
-          gh workflow run publish_installer.yml --ref main \
+          gh workflow run publish_installer.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f target="$target" -f commit="$SOURCE_COMMIT" -f build_tag="$BUILD_TAG"
 
   test:
