@@ -174,10 +174,8 @@ touch /app/wbs/docker-called-after-configuration
 	} );
 
 	describe( 'image selection', () => {
-		it( 'uses installation manifest images for resolved Compose services', () => {
-			withTemporaryDirectory( 'manifest', ( root ) => {
-				const commit = 'a1b2c3d4e5f678901234567890abcdef12345678';
-				const tag = 'pr-942-a1b2c3d4e5f6';
+		it( 'uses one moving GHCR tag for all Suite images in the preview', () => {
+			withTemporaryDirectory( 'preview-images', ( root ) => {
 				copyFileSync(
 					fileURLToPath( new URL( '../../../docker-compose.yml', import.meta.url ) ),
 					join( root, 'docker-compose.yml' )
@@ -201,27 +199,9 @@ touch /app/wbs/docker-called-after-configuration
 						'config', '--format', 'json'
 					], { encoding: 'utf8' } )
 				);
-				const manifest = {
-					schemaVersion: 1,
-					source: { commit },
-					images: Object.fromEntries(
-						[ 'wikibase', 'opensearch', 'quickstatements', 'wdqs', 'wdqs-frontend',
-							'wbs-tools', 'unused-build-target' ].map(
-							( name ) => [ name, `ghcr.io/wmde/wikibase/${ name }:${ tag }` ]
-						)
-					)
-				};
 				const script = `
-					globalThis.fetch = async () => ({
-						ok: true,
-						json: async () => (${ JSON.stringify( manifest ) })
-					});
-					const { applyInstallationManifest } = await import( './dist/lib/installation-manifest.js' );
-					await applyInstallationManifest({
-						repositoryRoot: '/app/wbs',
-						manifestUrl: 'https://example.test/manifest.json',
-						resolvedSha: '${ commit }'
-					});
+					const { applyPreviewImages } = await import( './dist/lib/preview-images.js' );
+					await applyPreviewImages( '/app/wbs', 'pr-942' );
 				`;
 				const result = runTools( root, [ '--input-type=module', '--eval', script ], {
 					environment: { WBS_DIR: '/app/wbs' },
@@ -238,8 +218,10 @@ exit 0
 				} );
 				assert.equal( result.status, 0, result.stderr );
 				const override = readFileSync( join( root, 'docker-compose.override.yml' ), 'utf8' );
-				assert.match( override, /wikibase-jobrunner:\n[ ]{4}image: "ghcr\.io\/wmde\/wikibase\/wikibase:pr-942-a1b2c3d4e5f6"/u );
-				assert.doesNotMatch( override, /unused-build-target/u );
+				assert.match( override, /wikibase-jobrunner:\n[ ]{4}image: "ghcr\.io\/wmde\/wikibase\/wikibase:pr-942"/u );
+				assert.doesNotMatch( override, /mariadb|traefik/u );
+				assert.equal( readFileSync( join( root, '.wbs/install.env' ), 'utf8' ),
+					'WBS_TOOLS_IMAGE=ghcr.io/wmde/wikibase/wbs-tools:pr-942\n' );
 			} );
 		} );
 

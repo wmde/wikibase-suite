@@ -188,20 +188,55 @@ jobs:
               "$image:$IMAGE_TAG-arm64"
           done < <(jq -r '.[]' <<< "$IMAGES")
 
-  # Publish a complete preview set as soon as every image builds. Integration
-  # tests continue independently; official Docker Hub releases still require
-  # the full test gate in Create a Release.
+  tag-ci-images:
+    name: Tag successful CI images
+    needs: [setup, build, assemble]
+    if: >-
+      always() && !cancelled() &&
+      needs.setup.result == 'success' && needs.setup.outputs.should_skip != 'true' &&
+      (needs.build.result == 'success' || needs.build.result == 'failure') &&
+      (github.event.pull_request.head.repo.full_name == github.repository ||
+       (github.event_name != 'pull_request' && github.ref_type == 'branch'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    concurrency:
+      group: ci-image-aliases-${{ github.head_ref || github.ref_name }}
+      queue: max
+    outputs:
+      preview_ready: ${{ steps.aliases.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tag images
+        id: aliases
+        env:
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
+          IMAGES: ${{ needs.setup.outputs.images }}
+          MULTI_PLATFORM: ${{ inputs.build_arm64 || inputs.test_arm64 || vars.WBS_RELEASE_ARM64 == 'true' }}
+        run: bash .github/scripts/tag-ci-images.sh
+      - name: Preview aliases are ready
+        if: steps.aliases.outputs.ready == 'true'
+        run: echo 'The moving installer aliases are available.'
+
+  # Record the source commit after CI has finished tagging the available images.
   publish-preview:
     needs:
       - setup
-      - build
-      - assemble
+      - tag-ci-images
     if: >-
       always() &&
       github.workflow == 'Build and Test' &&
-      needs.setup.outputs.should_skip != 'true' &&
-      needs.build.result == 'success' &&
-      (needs.assemble.result == 'success' || needs.assemble.result == 'skipped') &&
+      needs.tag-ci-images.outputs.preview_ready == 'true' &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' &&
         (github.ref_name == 'main' || startsWith(github.ref_name, 'release/wbs-'))) ||
@@ -219,12 +254,11 @@ jobs:
           BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
         run: |
           set -euo pipefail
-          # During review, the trusted default-branch publisher does not yet
-          # understand preview inputs. Activate dispatch after it is merged.
+          # The default-branch publisher must understand preview checkpoints.
           publisher_workflow="$(gh api \
             "repos/$GITHUB_REPOSITORY/contents/.github/workflows/publish_installer.yml" \
             -H 'Accept: application/vnd.github.raw+json')"
-          if ! grep -q 'build_tag:' <<< "$publisher_workflow"; then
+          if ! grep -q 'Publish preview checkpoint' <<< "$publisher_workflow"; then
             echo 'Preview dispatch activates after the trusted publisher is merged.'
             exit 0
           fi
