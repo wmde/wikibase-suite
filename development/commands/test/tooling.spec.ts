@@ -244,15 +244,26 @@ test "$WBS_TOOLS_IMAGE" = wikibase/wbs-tools:latest
 test "$WBS_TOOLS_SKIP_PULL" = true
 printf '%s\n' "$*" "$WBS_INSTALL_IMAGE_OVERRIDE"
 `, { mode: 0o755 });
-			const result = spawnSync(resolve('node_modules/.bin/tsx'), [
-				resolve('wbs-dev.ts'), 'install', '--local', '--web', '--debug'
+			const install = (...options: string[]) => spawnSync(resolve('node_modules/.bin/tsx'), [
+				resolve('wbs-dev.ts'), 'install', ...options
 			], {
 				cwd: developmentRoot,
 				encoding: 'utf8',
 				env: { ...process.env, HOST_PWD: root, PATH: `${root}:${process.env.PATH}` }
 			});
+			const help = install('--help');
+			assert.equal(help.status, 0, help.stderr);
+			for (const flag of ['--local', '--web', '--debug']) {
+				assert.ok(help.stdout.includes(flag));
+			}
+			const invalid = install('--lokal');
+			assert.equal(invalid.status, 1, invalid.stderr);
+			assert.match(invalid.stderr, /unknown option '--lokal'/u);
+			assert.equal(existsSync(join(root, 'built-wbs-tools')), false);
+
+			const result = install('--debug', '--local', '--web');
 			assert.equal(result.status, 0, result.stderr);
-			assert.match(result.stdout, /^install --local --web --debug$/mu);
+			assert.match(result.stdout, /^install --debug --local --web$/mu);
 			for (const service of ['wikibase', 'wikibase-jobrunner']) {
 				assert.ok(result.stdout.includes(`  ${service}:\n    image: "wikibase/wikibase:latest"\n    pull_policy: "never"`));
 			}

@@ -1,5 +1,6 @@
-import { Option, type Command } from 'commander';
+import type { Command } from 'commander';
 import { join } from 'node:path';
+import { addConfigureOptions } from '../../images/wbs-tools/commands/configure.js';
 import { composeConfiguration } from '../../images/wbs-tools/lib/compose.js';
 import { composeOverride, suiteImageServices } from '../../images/wbs-tools/lib/compose-image-overrides.js';
 import type { RepositoryContext } from '../../lib/context.js';
@@ -8,12 +9,11 @@ import { discoverImageNames } from '../../lib/projects.js';
 import { buildImages } from '../build/images.js';
 
 export function registerInstallCommand( program: Command, context: RepositoryContext ): void {
-	program.command( 'install' )
-		.description( 'Build images from this checkout and run the WBS installer.' )
-		.addOption( new Option( '--local', 'Use local hostnames without public DNS validation.' ) )
-		.addOption( new Option( '--web', 'Use the browser configurator.' ) )
-		.addOption( new Option( '--debug', 'Show verbose diagnostic output.' ) )
-		.action( async ( options: { local?: boolean; web?: boolean; debug?: boolean } ) => {
+	addConfigureOptions( program.command( 'install' )
+		.description( 'Build images from this checkout and run the WBS installer.' ) )
+		.action( async () => {
+			// Positional options keep the original subcommand arguments on the parent.
+			const args = [ 'install', ...program.args.slice( 1 ) ];
 			const root = context.hostRepositoryRoot;
 			const projects = new Set( discoverImageNames( context ) );
 			const services = suiteImageServices( await composeConfiguration( root ), [
@@ -23,10 +23,6 @@ export function registerInstallCommand( program: Command, context: RepositoryCon
 			const override = composeOverride( services, 'wikibase', 'latest', { pullPolicy: 'never' } );
 			await buildImages( [ ...images ], [], context );
 
-			const args = [ 'install' ];
-			if ( options.local ) args.push( '--local' );
-			if ( options.web ) args.push( '--web' );
-			if ( options.debug ) args.push( '--debug' );
 			await new ProcessCommandRunner().run( join( context.repositoryRoot, 'scripts/run-wbs-tools.sh' ), args, {
 				cwd: root,
 				output: 'inherit',
