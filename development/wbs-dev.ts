@@ -1,6 +1,8 @@
 import { Command } from 'commander';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { registerBuildCommand } from './commands/build/command.js';
+import { registerInstallCommand } from './commands/install/command.js';
 import { registerInstallerDevCommand } from './commands/installer-dev/command.js';
 import { registerLintCommand } from './commands/lint/command.js';
 import { registerReleaseCommand } from './commands/release/command.js';
@@ -10,17 +12,22 @@ import { createRepositoryContext } from './lib/context.js';
 
 async function main(): Promise<void> {
 	const context = createRepositoryContext();
+	const { version } = JSON.parse(
+		readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+	) as { version: string };
 	const program = new Command();
 	program
 		.name('wbs-dev')
 		.description(
-			'Build, test, lint, update, and publish Wikibase Suite projects.'
+			'Build, install, test, lint, update, and publish Wikibase Suite projects.'
 		)
+		.version(version, '-v, --version', 'Show WBS DevTools version.')
 		.showHelpAfterError()
 		.showSuggestionAfterError()
 		.enablePositionalOptions();
 
 	registerBuildCommand(program, context);
+	registerInstallCommand(program, context);
 	registerInstallerDevCommand(program, context);
 	registerTestCommand(program, context);
 	registerLintCommand(program, context);

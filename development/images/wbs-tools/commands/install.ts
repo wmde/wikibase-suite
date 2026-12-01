@@ -1,6 +1,5 @@
-import { Option, type Command } from 'commander';
-import { completeWebInstallation } from '../lib/installation.js';
-import { up } from '../lib/compose.js';
+import type { Command } from 'commander';
+import { completeWebInstallation, installSuite } from '../lib/installation.js';
 import { getConfig, sanitizeConfig } from '../lib/configuration.js';
 import {
 	addConfigureOptions,
@@ -56,14 +55,13 @@ function printInstallationComplete( configuration: ConfigureResult ): void {
 export function registerInstallCommand( program: Command ): void {
 	const install = addConfigureOptions( program.command( 'install' )
 		.description( 'Configure and install Wikibase Suite.' ) )
-		.addOption( new Option( '--from-source', 'Build and install images from this checkout.' ) )
-		.action( async ( options: ConfigureOptions & { fromSource: boolean } ) => {
-			const configuration = await configure( { ...options, build: options.fromSource } );
+		.action( async ( options: ConfigureOptions ) => {
+			const configuration = await configure( options );
 			if ( !configuration ) {
 				return;
 			}
 			if ( !options.web ) {
-				await up( options.fromSource ? { build: true } : { update: true } );
+				await installSuite();
 				printInstallationComplete( configuration );
 			}
 		} );
@@ -72,8 +70,6 @@ export function registerInstallCommand( program: Command ): void {
 	registerPrepareCommand( install );
 
 	install.command( 'worker', { hidden: true } )
-		.option( '--local-images' )
-		.option( '--build' )
 		.action( completeWebInstallation );
 
 	install.command( 'web-server', { hidden: true } )

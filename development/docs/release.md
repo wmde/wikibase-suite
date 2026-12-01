@@ -75,4 +75,6 @@ If image publication succeeded and only the Docker Hub descriptions need to be r
 
 Standalone **Build and Test** runs publish installer links for same-repository PRs and for push or manual runs on `main` and `release/wbs-X`. Once the required aliases exist, **Publish Installer** updates the moving link, such as `/pr-N` or `/branch-release-wbs-X`, and records the source commit. A preview can contain images from different builds after a partial failure. Integration tests continue independently.
 
-A fresh preview starts at the published commit on the source branch and uses the moving GHCR tags. To advance an existing preview, pull the Git changes and use `docker compose pull` followed by `docker compose up -d`. An installation created with an older pinned preview link can be reinstalled from the moving link.
+A fresh preview starts at the published commit on the source branch and records the moving GHCR tag in `.wbs/install.env`. Installation writes the image selection to `.wbs/images.override.yml`. A data reset clears the override, and reinstalling recreates it from the saved tag. Put any customizations in `docker-compose.override.yml`, which WBS loads last.
+
+To advance a preview, run `git pull` from its checkout, then `./scripts/run-wbs-tools.sh up --update` to pull the selected images and start services. An installation created with an older pinned preview link can be reinstalled from the moving link.

@@ -58,13 +58,20 @@ With no targets in an interactive terminal, `build` and `test` present a target 
 
 WBS Tools is the one workspace-aware exception: its direct Bake build asks you to approve read access to the shared `development/` lockfile and package metadata. Confirm the Buildx prompt, or use `wbs-dev build wbs-tools`, which grants that exact path automatically.
 
-To run and manually test a complete Suite built from the checkout, use its normal lifecycle commands:
+Build and install the Suite from your checkout with `wbs-dev install`. Add `--local` for local hostnames or `--web` for the browser installer.
 
 ```bash
-wbs up --build
+wbs-dev install --local
 ```
 
-If `.env` is absent or incomplete, `wbs up` directs you to run `wbs install`. Use `wbs reset` when you need to reset the local instance; see the [reset documentation](../docs/operate/reset.md) for exactly what it can remove.
+The install records the source image selection in `.wbs/images.override.yml`. After editing an image, rebuild it and start the Suite with the existing data and configuration.
+
+```bash
+wbs-dev build wikibase
+wbs up
+```
+
+`wbs down` preserves the source image selection. Removing instance data with `wbs reset` also clears the generated image selection. See the [reset documentation](../docs/operate/reset.md) for what reset can remove.
 
 When an image or WBS itself is ready for release preparation, run the update interview for the relevant projects or for all projects:
 

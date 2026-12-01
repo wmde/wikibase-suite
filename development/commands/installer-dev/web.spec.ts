@@ -42,7 +42,11 @@ describe( 'installer-dev web environment', () => {
 			buildLocalImages: async () => {
 				localBuilds++;
 			},
-			commandRunner: runner
+			commandRunner: runner,
+			readComposeConfiguration: async ( root ) => {
+				assert.equal( root, '/host/repo' );
+				return { services: { wikibase: { image: 'wikibase/wikibase:8' } } };
+			}
 		};
 
 		await runInstallerDevWeb( context, {}, dependencies );
@@ -71,7 +75,8 @@ describe( 'installer-dev web environment', () => {
 		assert.equal( environment.INSTALLER_DEV, 'true' );
 		assert.equal( environment.INSTALLER_DEV_MOCK, 'false' );
 		assert.equal( environment.LOCALHOST, 'true' );
-		assert.equal( environment.WBS_LOCAL_IMAGES, 'true' );
+		assert.match( environment.WBS_INSTALL_IMAGE_OVERRIDE ?? '', /wikibase\/wikibase:latest/u );
+		assert.match( environment.WBS_INSTALL_IMAGE_OVERRIDE ?? '', /pull_policy: "never"/u );
 	} );
 
 	it( 'uses the development workspace for the side-effect-free mock flow', async () => {
@@ -88,7 +93,8 @@ describe( 'installer-dev web environment', () => {
 			buildLocalImages: async () => {
 				localBuilds++;
 			},
-			commandRunner: runner
+			commandRunner: runner,
+			readComposeConfiguration: async () => assert.fail( 'Mock mode should not resolve Compose images.' )
 		};
 
 		await runInstallerDevWeb( context, { mock: 'failure' }, dependencies );
@@ -99,5 +105,6 @@ describe( 'installer-dev web environment', () => {
 		assert.ok( environment );
 		assert.equal( environment.INSTALLER_DEV_MOCK, 'true' );
 		assert.equal( environment.INSTALLER_DEV_MOCK_OUTCOME, 'failure' );
+		assert.equal( environment.WBS_INSTALL_IMAGE_OVERRIDE, undefined );
 	} );
 } );
