@@ -133,8 +133,9 @@ jobs:
           set -euo pipefail
           environment="Installer preview (PR #$PR_NUMBER)"
           deployments="repos/$GITHUB_REPOSITORY/deployments"
+          # GitHub hides the link when the deployment is for an older PR commit.
           deployment_id="$(gh api "$deployments" --method GET -f environment="$environment" \
-            -F per_page=1 --jq '.[0].id // empty')"
+            -f sha="$SOURCE_COMMIT" -F per_page=1 --jq '.[0].id // empty')"
           if [[ -n "$deployment_id" ]]; then
             state="$(gh api "$deployments/$deployment_id/statuses" --method GET \
               -F per_page=1 --jq '.[0].state // empty')"
@@ -147,11 +148,9 @@ jobs:
             --jq 'select(.state == "open") | .head.sha')"
           if [[ "$pr_head" != "$SOURCE_COMMIT" ]]; then exit 0; fi
 
-          # Keep one stable PR link. Pages already advances the installer alias.
           if [[ -z "$deployment_id" ]]; then
             deployment_id="$(gh api "$deployments" --method POST -f ref="$SOURCE_COMMIT" \
-              -f environment="$environment" -F auto_merge=false -F 'required_contexts[]' \
-              -F transient_environment=true --jq '.id')"
+              -f environment="$environment" -F auto_merge=false -F 'required_contexts[]' --jq '.id')"
           fi
           gh api "$deployments/$deployment_id/statuses" --method POST --silent \
             -f state=success -f description='Preview installer available' -f environment_url="$PREVIEW_PAGE" \
