@@ -27,7 +27,6 @@ image_available() {
 
 ready=true
 promoted=false
-tools_promoted=false
 while IFS= read -r name; do
   image="$CI_IMAGE_REGISTRY/$name"
   if [[ "$MULTI_PLATFORM" == true ]]; then
@@ -42,20 +41,10 @@ while IFS= read -r name; do
     if [[ -n "$PR_NUMBER" ]]; then tags+=(--tag "$image:$preview_tag"); fi
     docker buildx imagetools create --prefer-index=false "${tags[@]}" "${sources[@]}"
     promoted=true
-    if [[ "$name" == wbs-tools ]]; then tools_promoted=true; fi
   elif ! image_available "$image:$preview_tag"; then
     ready=false
   fi
 done < <(jq -r '.[]' <<< "$IMAGES")
 
 if [[ "$ready" != true || "$promoted" != true ]]; then exit 0; fi
-
-# An alias left behind by the previous publisher may contain Tools from before
-# this checkout accepted --preview-tag. Seed Tools before switching its URL.
-if [[ "$tools_promoted" != true ]] &&
-   ! curl --fail --silent --show-error --max-time 10 \
-     "https://wmde.github.io/wikibase-suite-install/$preview_tag" | grep -Fxq "export WBS_PREVIEW_TAG='$preview_tag'"; then
-  echo 'Waiting for a successful WBS Tools build before publishing this preview.'
-  exit 0
-fi
 echo 'ready=true' >> "$GITHUB_OUTPUT"

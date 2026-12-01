@@ -254,14 +254,6 @@ jobs:
           BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
         run: |
           set -euo pipefail
-          # The default-branch publisher must understand preview checkpoints.
-          publisher_workflow="$(gh api \
-            "repos/$GITHUB_REPOSITORY/contents/.github/workflows/publish_installer.yml" \
-            -H 'Accept: application/vnd.github.raw+json')"
-          if ! grep -q 'Publish preview checkpoint' <<< "$publisher_workflow"; then
-            echo 'Preview dispatch activates after the trusted publisher is merged.'
-            exit 0
-          fi
           if [[ "$EVENT_NAME" == pull_request ]]; then
             target="pr-$PR_NUMBER"
           else

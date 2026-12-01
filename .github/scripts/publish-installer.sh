@@ -34,14 +34,12 @@ wait_for_publication() {
   local url="$1"
   local expected="$2"
   local description="$3"
-  local marker="${4:-}"
   local content
 
   echo "Waiting for $description at $url..."
   for _ in {1..60}; do
     if content="$(curl --location --connect-timeout 3 --max-time 5 --fail --silent --show-error "$url" 2>/dev/null)" &&
-      grep -Fq "$expected" <<< "$content" &&
-      { [[ -z "$marker" ]] || grep -Fq "$marker" <<< "$content"; }; then
+      grep -Fq "$expected" <<< "$content"; then
       echo "Published $description."
       return
     fi
@@ -160,8 +158,7 @@ dispatch_preview() {
     branch="$(jq -r '.client_payload.branch' "$PREVIEW_PAYLOAD_PATH")"
     alias="branch-${branch//\//-}"
   fi
-  wait_for_publication "$PAGES_ROOT/$alias" "export WBS_REF='$commit'" "preview checkpoint" \
-    "export WBS_PREVIEW_TAG='$alias'"
+  wait_for_publication "$PAGES_ROOT/$alias" "export WBS_REF='$commit'" "preview checkpoint"
 }
 
 publish_release() {
