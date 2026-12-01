@@ -71,6 +71,8 @@ If image publication succeeded and only the Docker Hub descriptions need to be r
 
 ## Preview installers
 
-Standalone **Build and Test** runs publish previews for same-repository PRs and for push or manual runs on `main` and `release/wbs-X`. Once every image in the CI run has built, the publisher records the source commit and image digests in a manifest. Integration tests continue independently, so a preview can be available while tests are still running.
+**Build and Test** tags the successful GHCR images after the build jobs finish. `main` uses `branch-main`, `release/wbs-X` uses `branch-release-wbs-X`, and other branch aliases include a hash of the source branch name. Same-repository PR builds also get `pr-N` aliases. An image whose build failed keeps its previous aliases. The release workflow continues to select the exact images from its tested CI run for Docker Hub publication.
 
-The **Publish Installer** job summary lists a pinned build link and a moving link such as `/pr-N` or `/branch-release-wbs-X`. The moving link advances when the built commit is still the ref's head. Each bootstrap uses the pinned manifest for the build it serves. To pick up a new preview, reinstall a disposable staging instance from the moving link.
+Standalone **Build and Test** runs publish installer links for same-repository PRs and for push or manual runs on `main` and `release/wbs-X`. Once the required aliases exist, **Publish Installer** updates the moving link, such as `/pr-N` or `/branch-release-wbs-X`, and records the source commit. A preview can contain images from different builds after a partial failure. Integration tests continue independently.
+
+A fresh preview starts at the published commit on the source branch and uses the moving GHCR tags. To advance an existing preview, pull the Git changes and use `docker compose pull` followed by `docker compose up -d`. An installation created with an older pinned preview link can be reinstalled from the moving link.

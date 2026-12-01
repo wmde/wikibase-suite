@@ -8,22 +8,6 @@ readonly STATE_DIR="${RUNNER_TEMP:-/tmp}/wikibase-suite-installer"
 readonly PREVIEW_PAYLOAD_PATH="$STATE_DIR/preview-dispatch.json"
 readonly PR_CLEANUP_PAYLOAD_PATH="$STATE_DIR/pr-cleanup-dispatch.json"
 readonly RELEASE_PAYLOAD_PATH="$STATE_DIR/release-dispatch.json"
-declare -a IMAGES=()
-
-load_images() {
-  local source_commit="$1"
-  # Read the image list from the built source commit without executing its code.
-  git fetch --no-tags origin "$source_commit" >/dev/null
-  mapfile -t IMAGES < <(
-    git ls-tree -d --name-only "$source_commit:development/images" |
-      grep -Ev '^(_|node_modules$)' |
-      sort
-  )
-  ((${#IMAGES[@]} > 0)) || {
-    echo "Could not discover any Suite images." >&2
-    exit 1
-  }
-}
 
 validate_origin_repository() {
   case "${ORIGIN_REPOSITORY:-}" in
@@ -91,8 +75,7 @@ cleanup_pr() {
   dispatch_payload "$PR_CLEANUP_PAYLOAD_PATH"
 }
 
-# CI invokes this only after the complete temporary image set has built. GitHub
-# refs select the source; the manifest records the fixed images for that build.
+# CI invokes this after moving the aliases for each successful image.
 prepare_preview() {
   validate_origin_repository
   [[ "${SOURCE_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || {
@@ -103,8 +86,8 @@ prepare_preview() {
     echo "Expected the CI run image tag dev-RUN-ATTEMPT." >&2
     exit 1
   }
-  local build_id="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
   local build_run_id="${BASH_REMATCH[1]}"
+  local build_attempt="${BASH_REMATCH[2]}"
   local build_run
   build_run="$(gh api "repos/$ORIGIN_REPOSITORY/actions/runs/$build_run_id")"
   if [[ "$(jq -r '.name' <<< "$build_run")" != 'Build and Test' ||
@@ -112,14 +95,18 @@ prepare_preview() {
     echo "The CI image tag does not belong to the requested source commit." >&2
     exit 1
   fi
-  local channel source_ref state pr_number='' branch=''
+  if ! gh api "repos/$ORIGIN_REPOSITORY/actions/runs/$build_run_id/attempts/$build_attempt/jobs" \
+      --paginate | jq -es 'any(.[].jobs[]; .name == "Tag successful CI images" and
+        any(.steps[]; .name == "Preview aliases are ready" and .conclusion == "success"))' >/dev/null; then
+    echo "The CI run has no published preview aliases." >&2
+    exit 1
+  fi
+  local source_ref pr_number='' branch=''
   if [[ "${PREVIEW_TARGET:-}" =~ ^pr-([1-9][0-9]*)$ ]]; then
-    channel='pr'
     pr_number="${BASH_REMATCH[1]}"
     local pull_request
     pull_request="$(gh api "repos/$ORIGIN_REPOSITORY/pulls/$pr_number")"
-    state="$(jq -r '.state' <<< "$pull_request")"
-    [[ "$state" == open ]] || { echo "PR $pr_number is closed." >&2; exit 1; }
+    [[ "$(jq -r '.state' <<< "$pull_request")" == open ]] || { echo "PR $pr_number is closed." >&2; exit 1; }
     [[ "$(jq -r '.head.repo.full_name' <<< "$pull_request")" == "$ORIGIN_REPOSITORY" ]] || {
       echo "Preview publication supports same-repository PRs only." >&2
       exit 1
@@ -133,7 +120,6 @@ prepare_preview() {
       exit 1
     fi
   elif [[ "${PREVIEW_TARGET:-}" =~ ^branch:(main|release/wbs-[1-9][0-9]*)$ ]]; then
-    channel=branch
     branch="${BASH_REMATCH[1]}"
     source_ref="$branch"
     if ! jq -e --arg branch "$branch" \
@@ -146,68 +132,33 @@ prepare_preview() {
     echo "Expected pr-N or branch:main or branch:release/wbs-N." >&2
     exit 1
   fi
-  load_images "$SOURCE_COMMIT"
   mkdir -p "$STATE_DIR"
-  rm -f "$PREVIEW_PAYLOAD_PATH"
-
-  local images_json='{}' image source digest
-  for image_name in "${IMAGES[@]}"; do
-    image="ghcr.io/wmde/wikibase/$image_name"
-    # The assemble job creates the unsuffixed tag for multi-platform builds.
-    # Otherwise CI publishes the AMD64 tag. The manifest records its digest.
-    source="$image:$BUILD_TAG"
-    if ! docker buildx imagetools inspect "$source" >/dev/null 2>&1; then
-      source="$image:$BUILD_TAG-amd64"
-    fi
-    digest="$(docker buildx imagetools inspect "$source" \
-      --format '{{json .Manifest}}' | jq -er '.digest')"
-    [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-      echo "Invalid digest for $source." >&2
-      exit 1
-    }
-    images_json="$(jq -c --arg name "$image_name" --arg image "$image@$digest" \
-      '. + {($name): $image}' <<< "$images_json")"
-  done
-
   jq -n \
-    --arg event_type "publish-$channel-installation" \
     --arg origin_repository "$ORIGIN_REPOSITORY" \
-    --arg source_repository "$ORIGIN_REPOSITORY" \
     --arg source_ref "$source_ref" \
     --arg branch "$branch" \
     --argjson pr "${pr_number:-0}" \
     --arg commit "$SOURCE_COMMIT" \
-    --arg build_id "$build_id" \
-    --argjson current true \
-    --argjson images "$images_json" \
-    '{event_type: $event_type, client_payload: ({
-      schemaVersion: 1, originRepository: $origin_repository,
-      sourceRepository: $source_repository, sourceRef: $source_ref,
-      commit: $commit, buildId: $build_id, current: $current, images: $images
+    '{event_type: "publish-preview-checkpoint", client_payload: ({
+      schemaVersion: 1, operation: "preview-checkpoint", originRepository: $origin_repository,
+      sourceRepository: $origin_repository, sourceRef: $source_ref,
+      commit: $commit
     } + (if $pr > 0 then {pr: $pr} else {branch: $branch} end))}' \
     > "$PREVIEW_PAYLOAD_PATH"
 }
 
 dispatch_preview() {
   dispatch_payload "$PREVIEW_PAYLOAD_PATH"
-  local channel commit build_id short_sha alias immutable
-  channel="$(jq -r '.event_type' "$PREVIEW_PAYLOAD_PATH")"
+  local commit alias pr branch
   commit="$(jq -r '.client_payload.commit' "$PREVIEW_PAYLOAD_PATH")"
-  build_id="$(jq -r '.client_payload.buildId' "$PREVIEW_PAYLOAD_PATH")"
-  short_sha="${commit:0:12}"
-  if [[ "$channel" == publish-pr-installation ]]; then
-    local pr
-    pr="$(jq -r '.client_payload.pr' "$PREVIEW_PAYLOAD_PATH")"
+  pr="$(jq -r '.client_payload.pr // empty' "$PREVIEW_PAYLOAD_PATH")"
+  if [[ -n "$pr" ]]; then
     alias="pr-$pr"
-    immutable="$alias-$short_sha-$build_id"
   else
-    local branch
     branch="$(jq -r '.client_payload.branch' "$PREVIEW_PAYLOAD_PATH")"
     alias="branch-${branch//\//-}"
-    immutable="$alias-$short_sha-$build_id"
   fi
-  wait_for_publication "$PAGES_ROOT/$immutable" "export WBS_REF='$commit'" \
-    "pinned preview installer"
+  wait_for_publication "$PAGES_ROOT/$alias" "export WBS_REF='$commit'" "preview checkpoint"
 }
 
 publish_release() {
