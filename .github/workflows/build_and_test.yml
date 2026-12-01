@@ -190,7 +190,7 @@ jobs:
 
   tag-ci-images:
     name: Tag successful CI images
-    needs: [setup, build, assemble]
+    needs: [setup, build]
     if: >-
       always() && !cancelled() &&
       needs.setup.result == 'success' && needs.setup.outputs.should_skip != 'true' &&
