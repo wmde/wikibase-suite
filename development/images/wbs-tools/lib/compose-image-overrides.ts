@@ -5,8 +5,6 @@ export type ComposeImageService = {
 	image: string;
 };
 
-const SUITE_IMAGE_REPOSITORY = 'wikibase/';
-
 function imageRepository( image: string ): string {
 	const digest = image.indexOf( '@' );
 	if ( digest >= 0 ) return image.slice( 0, digest );
@@ -22,30 +20,28 @@ export function composeImageServices( config: ComposeConfiguration ): ComposeIma
 	);
 }
 
-export function suiteImageServices( config: ComposeConfiguration ): Array<ComposeImageService & { imageName: string }> {
+export function suiteImageServices(
+	config: ComposeConfiguration,
+	repositories = [ 'wikibase/' ]
+): Array<ComposeImageService & { imageName: string }> {
 	return composeImageServices( config ).flatMap( ( service ) => {
-		if ( !service.image.startsWith( SUITE_IMAGE_REPOSITORY ) ) return [];
-		return [ { ...service, imageName: service.image.slice( SUITE_IMAGE_REPOSITORY.length ) } ];
+		const repository = repositories.find( prefix => service.image.startsWith( prefix ) );
+		return repository ? [ { ...service, imageName: service.image.slice( repository.length ) } ] : [];
 	} );
-}
-
-export function runtimeImageNames( services: Array<ComposeImageService & { imageName: string }> ): string[] {
-	return [ ...new Set( services.map( ( service ) => service.imageName ) ) ].sort();
 }
 
 export function composeOverride(
 	services: Array<ComposeImageService & { imageName: string }>,
-	images: Record<string, string>,
+	repository: string,
+	tag: string,
 	options: { pullPolicy?: string } = {}
 ): string {
-	const missing = services.find( ( service ) => !images[service.imageName] );
-	if ( missing ) throw new Error( `No image override supplied for ${ missing.service } (${ missing.imageName }).` );
 	return [
 		'# Generated from the root Compose service definitions. Do not edit.',
-		'services:',
+		services.length ? 'services:' : 'services: {}',
 		...services.flatMap( ( service ) => [
 			`  ${ service.service }:`,
-			`    image: ${ JSON.stringify( images[service.imageName] ) }`,
+			`    image: ${ JSON.stringify( `${ repository }/${ service.imageName }:${ tag }` ) }`,
 			...( options.pullPolicy ? [ `    pull_policy: ${ JSON.stringify( options.pullPolicy ) }` ] : [] )
 		] ),
 		''

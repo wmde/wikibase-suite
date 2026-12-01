@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import process from 'node:process';
 import { registerBuildCommand } from './commands/build/command.js';
+import { registerInstallCommand } from './commands/install/command.js';
 import { registerInstallerDevCommand } from './commands/installer-dev/command.js';
 import { registerLintCommand } from './commands/lint/command.js';
 import { registerReleaseCommand } from './commands/release/command.js';
@@ -14,13 +15,14 @@ async function main(): Promise<void> {
 	program
 		.name('wbs-dev')
 		.description(
-			'Build, test, lint, update, and publish Wikibase Suite projects.'
+			'Build, install, test, lint, update, and publish Wikibase Suite projects.'
 		)
 		.showHelpAfterError()
 		.showSuggestionAfterError()
 		.enablePositionalOptions();
 
 	registerBuildCommand(program, context);
+	registerInstallCommand(program, context);
 	registerInstallerDevCommand(program, context);
 	registerTestCommand(program, context);
 	registerLintCommand(program, context);

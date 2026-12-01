@@ -4,6 +4,7 @@ import process from 'node:process';
 import {
 	INSTALL_GUIDANCE,
 	configurationExists,
+	imageOverrideExists,
 	installedSuiteExists,
 	reset
 } from '../lib/compose.js';
@@ -19,7 +20,7 @@ type ResetOptions = {
 async function resetSuite( options: ResetOptions ): Promise<void> {
 	const installerRunning = await installerSessionIsRunning();
 	const environmentExists = configurationExists();
-	const suiteCanBeReset = await installedSuiteExists();
+	const suiteCanBeReset = await installedSuiteExists() || imageOverrideExists();
 	if ( !installerRunning && !environmentExists && !suiteCanBeReset ) {
 		console.log( INSTALL_GUIDANCE );
 		return;

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Exercise the real bootstrap against local Git remotes. Each fixture launcher
+# records the selected WBS Tools image and the arguments passed to the installer.
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$TEST_DIR/../../.." && pwd)"
 if [[ -n "${HOST_PWD:-}" ]]; then
+  # The nested Docker daemon resolves bind mounts on the host.
   mkdir -p "$REPO_DIR/development/tests/wbs-tools/tmp"
   TEST_ROOT="$(mktemp -d "$REPO_DIR/development/tests/wbs-tools/tmp/bootstrap.XXXXXX")"
   HOST_REPO_DIR="$(cd "$HOST_PWD" && pwd)"
@@ -113,6 +116,7 @@ run_bootstrap() {
 
 fixture_remote="$(create_fixture_remote releases)"
 
+# Default installs select the highest stable tag and track its release branch.
 run_bootstrap latest "$fixture_remote"
 grep -q '^WBS_VERSION=1.10.0$' "$TEST_ROOT/latest/wikibase-suite/.wbs/version"
 grep -qx "${WBS_TEST_IMAGE_REGISTRY:-wikibase}/wbs-tools:${WBS_TEST_IMAGE_TAG:-latest}" \
@@ -127,40 +131,53 @@ test "$(git -C "$stable_checkout" rev-parse --abbrev-ref '@{upstream}')" = 'orig
 test "$(git -C "$stable_checkout" rev-parse HEAD)" = "$(git --git-dir="$fixture_remote" rev-parse 'wbs@1.10.0^{commit}')"
 test ! -e "$stable_checkout/docker-compose.override.yml"
 
+# Piped installs select the same release and launch the browser installer.
 WBS_TEST_INSTALL_FROM_STDIN=true \
   run_bootstrap piped "$fixture_remote"
 grep -q '^WBS_VERSION=1.10.0$' "$TEST_ROOT/piped/wikibase-suite/.wbs/version"
 grep -qx -- '--web' "$TEST_ROOT/piped/wikibase-suite/wbs-invocation"
 
+# An explicit tag selects that release and forwards the installer options.
 WBS_REF='wbs@1.9.0' \
-  run_bootstrap explicit "$fixture_remote" --local --from-source --debug
+  run_bootstrap explicit "$fixture_remote" --local --debug
 grep -q '^WBS_VERSION=1.9.0$' "$TEST_ROOT/explicit/wikibase-suite/.wbs/version"
 grep -qx -- '--local' "$TEST_ROOT/explicit/wikibase-suite/wbs-invocation"
-grep -qx -- '--from-source' "$TEST_ROOT/explicit/wikibase-suite/wbs-invocation"
 grep -qx -- '--debug' "$TEST_ROOT/explicit/wikibase-suite/wbs-invocation"
 
+# A commit SHA checks out the exact revision.
 commit_ref="$(git --git-dir="$fixture_remote" rev-parse 'refs/tags/wbs@1.9.0^{commit}')"
 WBS_REF="$commit_ref" run_bootstrap commit "$fixture_remote"
 test "$(git -C "$TEST_ROOT/commit/wikibase-suite" rev-parse HEAD)" = "$commit_ref"
 
-WBS_REF="$commit_ref" WBS_SOURCE_BRANCH='feature/preview' run_bootstrap tracking "$fixture_remote"
+# A preview tracks its source branch at the published commit and saves the
+# preview tag for image selection during installation.
+WBS_REF="$commit_ref" WBS_SOURCE_BRANCH='feature/preview' WBS_PREVIEW_TAG='pr-942' \
+  run_bootstrap tracking "$fixture_remote"
 preview_checkout="$TEST_ROOT/tracking/wikibase-suite"
 test "$(git -C "$preview_checkout" rev-parse HEAD)" = "$commit_ref"
 test "$(git -C "$preview_checkout" rev-parse --abbrev-ref HEAD)" = 'feature/preview'
 test "$(git -C "$preview_checkout" rev-parse --abbrev-ref '@{upstream}')" = 'origin/feature/preview'
+grep -qx 'WBS_PREVIEW_TAG=pr-942' "$preview_checkout/.wbs/install.env"
+test ! -e "$preview_checkout/docker-compose.override.yml"
+test ! -e "$preview_checkout/.wbs/images.override.yml"
 
-# A historical release can still install when its release branch is unavailable.
-git --git-dir="$fixture_remote" branch -D release/wbs-1 >/dev/null
-WBS_REF='wbs@1.9.0' run_bootstrap branch-missing "$fixture_remote"
+# A tag-only remote exercises the fallback to a detached checkout.
+historical_remote="$TEST_ROOT/historical.git"
+git init -q --bare "$historical_remote"
+git --git-dir="$historical_remote" fetch --quiet --no-tags "$fixture_remote" \
+  'refs/tags/wbs@1.9.0:refs/tags/wbs@1.9.0'
+WBS_REF='wbs@1.9.0' run_bootstrap branch-missing "$historical_remote"
 historical_checkout="$TEST_ROOT/branch-missing/wikibase-suite"
 test "$(git -C "$historical_checkout" rev-parse HEAD)" = "$commit_ref"
 test "$(git -C "$historical_checkout" rev-parse --abbrev-ref HEAD)" = HEAD
 
+# After bootstrapping with the default image, use the checkout's WBS Tools pin.
 WBS_TEST_USE_INSTALL_DEFAULT=true \
   WBS_REF='wbs@1.9.0' run_bootstrap checkout-pin "$fixture_remote"
 grep -qx 'wikibase/wbs-tools:0.9.0' \
   "$TEST_ROOT/checkout-pin/wikibase-suite/wbs-tools-image"
 
+# A remote with only prerelease tags fails stable release selection.
 prerelease_repo="$TEST_ROOT/prerelease-only"
 prerelease_remote="$TEST_ROOT/prerelease-only.git"
 git init -q "$prerelease_repo"
@@ -180,6 +197,7 @@ if run_bootstrap no-stable "$prerelease_remote" >"$TEST_ROOT/no-stable.log" 2>&1
 fi
 grep -q 'No stable Wikibase Suite release was found' "$TEST_ROOT/no-stable.log"
 
+# An existing checkout installs in place using its own WBS Tools pin.
 local_checkout="$TEST_ROOT/local-checkout"
 mkdir -p "$local_checkout/scripts"
 git init -q "$local_checkout"

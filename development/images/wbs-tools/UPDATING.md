@@ -22,7 +22,7 @@ Run its integration suite:
 wbs-dev test wbs-tools
 ```
 
-To exercise a complete installation with locally built tools and product images, run `./install --from-source` from the repository root.
+To exercise a complete installation with locally built tools and product images, run `wbs-dev install`. Add `--local` for local hostnames or `--web` for the browser installer.
 
 ## Review and release
 
