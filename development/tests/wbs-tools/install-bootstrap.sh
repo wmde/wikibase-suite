@@ -55,6 +55,8 @@ create_fixture_remote() {
   git -C "$fixture_repo" tag 'wbs@2.0.0-rc.1'
   git -C "$fixture_repo" tag 'wbs@not-semver'
 
+  git -C "$fixture_repo" branch release/wbs-1
+  git -C "$fixture_repo" branch feature/preview
   git clone -q --bare "$fixture_repo" "$fixture_remote"
   printf '%s' "$fixture_remote"
 }
@@ -119,6 +121,11 @@ grep -qx 'install' "$TEST_ROOT/latest/wikibase-suite/wbs-invocation"
 grep -qx -- '--web' "$TEST_ROOT/latest/wikibase-suite/wbs-invocation"
 test -f "$TEST_ROOT/latest/wikibase-suite/.wbs/logs/wbs.log"
 grep -q '===== Bootstrap =====' "$TEST_ROOT/latest/wikibase-suite/.wbs/logs/wbs.log"
+stable_checkout="$TEST_ROOT/latest/wikibase-suite"
+test "$(git -C "$stable_checkout" rev-parse --abbrev-ref HEAD)" = 'release/wbs-1'
+test "$(git -C "$stable_checkout" rev-parse --abbrev-ref '@{upstream}')" = 'origin/release/wbs-1'
+test "$(git -C "$stable_checkout" rev-parse HEAD)" = "$(git --git-dir="$fixture_remote" rev-parse 'wbs@1.10.0^{commit}')"
+test ! -e "$stable_checkout/docker-compose.override.yml"
 
 WBS_TEST_INSTALL_FROM_STDIN=true \
   run_bootstrap piped "$fixture_remote"
@@ -136,13 +143,18 @@ commit_ref="$(git --git-dir="$fixture_remote" rev-parse 'refs/tags/wbs@1.9.0^{co
 WBS_REF="$commit_ref" run_bootstrap commit "$fixture_remote"
 test "$(git -C "$TEST_ROOT/commit/wikibase-suite" rev-parse HEAD)" = "$commit_ref"
 
-if WBS_INSTALL_MANIFEST_URL='https://127.0.0.1:1/missing.json' \
-  WBS_REF="$commit_ref" run_bootstrap manifest-failure "$fixture_remote" \
-  >"$TEST_ROOT/manifest-failure.log" 2>&1; then
-  echo "Expected bootstrap with an unavailable installation manifest to fail."
-  exit 1
-fi
-test ! -e "$TEST_ROOT/manifest-failure/wikibase-suite"
+WBS_REF="$commit_ref" WBS_SOURCE_BRANCH='feature/preview' run_bootstrap tracking "$fixture_remote"
+preview_checkout="$TEST_ROOT/tracking/wikibase-suite"
+test "$(git -C "$preview_checkout" rev-parse HEAD)" = "$commit_ref"
+test "$(git -C "$preview_checkout" rev-parse --abbrev-ref HEAD)" = 'feature/preview'
+test "$(git -C "$preview_checkout" rev-parse --abbrev-ref '@{upstream}')" = 'origin/feature/preview'
+
+# A historical release can still install when its release branch is unavailable.
+git --git-dir="$fixture_remote" branch -D release/wbs-1 >/dev/null
+WBS_REF='wbs@1.9.0' run_bootstrap branch-missing "$fixture_remote"
+historical_checkout="$TEST_ROOT/branch-missing/wikibase-suite"
+test "$(git -C "$historical_checkout" rev-parse HEAD)" = "$commit_ref"
+test "$(git -C "$historical_checkout" rev-parse --abbrev-ref HEAD)" = HEAD
 
 WBS_TEST_USE_INSTALL_DEFAULT=true \
   WBS_REF='wbs@1.9.0' run_bootstrap checkout-pin "$fixture_remote"

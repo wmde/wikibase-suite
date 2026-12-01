@@ -16,7 +16,8 @@ WBS_DIR="${WBS_DIR:-$HOME/wikibase-suite}"
 WBS_DOCKER_DIR="${WBS_DOCKER_DIR:-$WBS_DIR}"
 WBS_DOCKER_REPO_URL="${WBS_DOCKER_REPO_URL:-$WBS_REPO_URL}"
 WBS_REF="${WBS_REF:-}"
-WBS_INSTALL_MANIFEST_URL="${WBS_INSTALL_MANIFEST_URL:-}"
+WBS_SOURCE_BRANCH="${WBS_SOURCE_BRANCH:-}"
+WBS_PREVIEW_TAG="${WBS_PREVIEW_TAG:-}"
 RUNTIME_ARGS=(--web "$@")
 BOOTSTRAP_PULLED_TOOLS=false
 WBS_DOCKER_BOOTSTRAPPED=false
@@ -79,8 +80,11 @@ else
   if [[ -n "$WBS_REF" ]]; then
     prepare_args+=(--ref "$WBS_REF")
   fi
-  if [[ -n "$WBS_INSTALL_MANIFEST_URL" ]]; then
-    prepare_args+=(--manifest-url "$WBS_INSTALL_MANIFEST_URL")
+  if [[ -n "$WBS_SOURCE_BRANCH" ]]; then
+    prepare_args+=(--source-branch "$WBS_SOURCE_BRANCH")
+  fi
+  if [[ -n "$WBS_PREVIEW_TAG" ]]; then
+    prepare_args+=(--preview-tag "$WBS_PREVIEW_TAG")
   fi
   if ! prepare_output="$(docker run --rm \
     -v "$target_parent:$target_parent" \

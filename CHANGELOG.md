@@ -4,7 +4,7 @@
 - Uses the PR installer and its GHCR image set for alpha installations.
 - Documents new installations and the existing Suite 7 to 8 migration path for Federated Values instances.
 
-## Network routing
+## Changes
 
 - Suite containers can use the configured public Wikibase and Query Service hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
 

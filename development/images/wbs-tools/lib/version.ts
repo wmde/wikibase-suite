@@ -20,7 +20,7 @@ function git( args: string[] ): string {
 	}
 }
 
-function suiteVersion(): { display: string; commit: string } {
+function suiteVersion(): string {
 	const release = readEnvFile( join( repositoryRoot, '.wbs/version' ) ).WBS_VERSION || 'unknown';
 	const commit = git( [ 'rev-parse', 'HEAD' ] );
 	const modified = Boolean( git( [ 'status', '--porcelain' ] ) );
@@ -29,33 +29,19 @@ function suiteVersion(): { display: string; commit: string } {
 		.split( '\n' )
 		.includes( releaseTag );
 	if ( !commit || ( isRelease && !modified ) ) {
-		return { display: release, commit };
+		return release;
 	}
-	return {
-		display: `${ release } (${ commit.slice( 0, 12 ) }${ modified ? ', modified' : '' })`,
-		commit
-	};
+	return `${ release } (${ commit.slice( 0, 12 ) }${ modified ? ', modified' : '' })`;
 }
 
 export function versionText(): string {
-	const suite = suiteVersion();
 	const releaseManifest = readEnvFile( join( repositoryRoot, '.wbs/version' ) );
-	const installManifest = readEnvFile( join( repositoryRoot, '.wbs/install.env' ) );
 	const toolsVersion = process.env.WBS_TOOLS_VERSION || 'unknown';
 	const toolsImage = process.env.WBS_TOOLS_IMAGE || '';
 	const toolsQualifier = toolsImage && toolsImage !== releaseManifest.WBS_TOOLS_IMAGE ?
 		` (${ toolsImage })` : '';
-	const lines = [
-		`Wikibase Suite: ${ suite.display }`,
+	return [
+		`Wikibase Suite: ${ suiteVersion() }`,
 		`WBS Tools:      ${ toolsVersion }${ toolsQualifier }`
-	];
-	const installationCommit = installManifest.WBS_INSTALL_SOURCE_COMMIT || '';
-	if ( installationCommit && suite.commit && installationCommit !== suite.commit ) {
-		lines.push(
-			'',
-			`Installation images were selected for ${ installationCommit.slice( 0, 12 ) }; ` +
-				'the checkout differs.'
-		);
-	}
-	return lines.join( '\n' );
+	].join( '\n' );
 }

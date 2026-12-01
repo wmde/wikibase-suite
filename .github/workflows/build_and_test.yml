@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - 'release/wbs-*'
   workflow_dispatch:
     inputs:
       build_arm64:
@@ -18,7 +19,16 @@ on:
         required: true
         default: false
   workflow_call:
+    outputs:
+      image_tag:
+        description: Image tag from this build, including only tested architectures.
+        value: ${{ (inputs.test_arm64 || vars.WBS_RELEASE_ARM64 == 'true') && jobs.setup.outputs.image_tag || format('{0}-amd64', jobs.setup.outputs.image_tag) }}
     inputs:
+      force_build:
+        description: Run the full gate even if an earlier workflow could justify skipping.
+        type: boolean
+        required: false
+        default: false
       build_arm64:
         description: Build native ARM64 images and include them in CI manifests.
         type: boolean
@@ -31,6 +41,7 @@ on:
         default: false
 
 permissions:
+  actions: write
   contents: read
   packages: write
 
@@ -46,19 +57,24 @@ jobs:
       should_skip: ${{ steps.skip_check.outputs.should_skip }}
       images: ${{ steps.targets.outputs.images }}
       test_targets: ${{ steps.targets.outputs.test_targets }}
+      image_tag: ${{ steps.targets.outputs.image_tag }}
     steps:
       - name: Check for duplicate successful runs
         id: skip_check
+        if: inputs.force_build != true
         uses: fkirc/skip-duplicate-actions@v5
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          paths_ignore: '["docs/**", "**/*.md", "**/*.txt", "*.md", "*.txt"]'
+          paths_ignore: '["docs/**", "development/docs/**", "**/README.md", "**/CHANGELOG.md", "**/UPDATING.md"]'
           skip_after_successful_duplicate: true
           cancel_others: true
-          do_not_skip: '["schedule"]'
+          # Release gates always run. Reusing earlier runs is a separate optimization.
+          do_not_skip: '["schedule", "workflow_dispatch"]'
 
       - uses: actions/checkout@v4
         if: steps.skip_check.outputs.should_skip != 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-environment
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -77,6 +93,7 @@ jobs:
           test_targets=$(./wbs-dev test --list=json | jq -ce '.')
           echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "test_targets=$test_targets" >> "$GITHUB_OUTPUT"
+          echo "image_tag=dev-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
   lint:
     needs:
@@ -124,21 +141,16 @@ jobs:
 
       - name: build-and-push/${{ matrix.imageName }} (${{ matrix.architecture }})
         env:
+          IMAGE_TAG: ${{ needs.setup.outputs.image_tag }}
           IMAGE_NAME: ${{ matrix.imageName }}
           ARCHITECTURE: ${{ matrix.architecture }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           build_args=(
-            "$IMAGE_NAME" --push
+            "$IMAGE_NAME" --push --provenance=false
             --platform="linux/$ARCHITECTURE" \
-            --set "$IMAGE_NAME.tags=$CI_IMAGE_REGISTRY/$IMAGE_NAME:dev-${GITHUB_RUN_ID}-$ARCHITECTURE"
+            --set "$IMAGE_NAME.tags=$CI_IMAGE_REGISTRY/$IMAGE_NAME:$IMAGE_TAG-$ARCHITECTURE"
           )
-          if [[ -n "$PR_NUMBER" && "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            pr_tag="pr-${PR_NUMBER}-${PR_HEAD_SHA:0:12}-${ARCHITECTURE}"
-            build_args+=(--set "$IMAGE_NAME.tags+=$CI_IMAGE_REGISTRY/$IMAGE_NAME:$pr_tag")
-          fi
           ./wbs-dev build "${build_args[@]}"
         working-directory: development
 
@@ -164,16 +176,91 @@ jobs:
 
       - name: Assemble multi-platform manifests
         env:
+          IMAGE_TAG: ${{ needs.setup.outputs.image_tag }}
           IMAGES: ${{ needs.setup.outputs.images }}
         run: |
           set -euo pipefail
           while IFS= read -r image_name; do
             image="$CI_IMAGE_REGISTRY/$image_name"
             docker buildx imagetools create \
-              --tag "$image:dev-${GITHUB_RUN_ID}" \
-              "$image:dev-${GITHUB_RUN_ID}-amd64" \
-              "$image:dev-${GITHUB_RUN_ID}-arm64"
+              --tag "$image:$IMAGE_TAG" \
+              "$image:$IMAGE_TAG-amd64" \
+              "$image:$IMAGE_TAG-arm64"
           done < <(jq -r '.[]' <<< "$IMAGES")
+
+  tag-ci-images:
+    name: Tag successful CI images
+    needs: [setup, build]
+    if: >-
+      always() && !cancelled() &&
+      needs.setup.result == 'success' && needs.setup.outputs.should_skip != 'true' &&
+      (needs.build.result == 'success' || needs.build.result == 'failure') &&
+      (github.event.pull_request.head.repo.full_name == github.repository ||
+       (github.event_name != 'pull_request' && github.ref_type == 'branch'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    concurrency:
+      group: ci-image-aliases-${{ github.head_ref || github.ref_name }}
+      queue: max
+    outputs:
+      preview_ready: ${{ steps.aliases.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tag images
+        id: aliases
+        env:
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
+          IMAGES: ${{ needs.setup.outputs.images }}
+          MULTI_PLATFORM: ${{ inputs.build_arm64 || inputs.test_arm64 || vars.WBS_RELEASE_ARM64 == 'true' }}
+        run: bash .github/scripts/tag-ci-images.sh
+      - name: Preview aliases are ready
+        if: steps.aliases.outputs.ready == 'true'
+        run: echo 'The moving installer aliases are available.'
+
+  # Record the source commit after CI has finished tagging the available images.
+  publish-preview:
+    needs:
+      - setup
+      - tag-ci-images
+    if: >-
+      always() &&
+      github.workflow == 'Build and Test' &&
+      needs.tag-ci-images.outputs.preview_ready == 'true' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' &&
+        (github.ref_name == 'main' || startsWith(github.ref_name, 'release/wbs-'))) ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Dispatch trusted preview publisher
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            target="pr-$PR_NUMBER"
+          else
+            target="branch:$SOURCE_BRANCH"
+          fi
+          gh workflow run publish_installer.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f target="$target" -f commit="$SOURCE_COMMIT" -f build_tag="$BUILD_TAG"
 
   test:
     name: test/${{ matrix.target }} (${{ matrix.architecture }})
@@ -185,7 +272,7 @@ jobs:
     timeout-minutes: 30
     env:
       WBS_TEST_IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/wikibase
-      WBS_TEST_IMAGE_TAG: dev-${{ github.run_id }}-${{ matrix.architecture }}
+      WBS_TEST_IMAGE_TAG: ${{ needs.setup.outputs.image_tag }}-${{ matrix.architecture }}
       WBS_TEST_IMAGE_PULL_POLICY: missing
 
     strategy:
@@ -231,4 +318,4 @@ jobs:
       )
     runs-on: ubuntu-24.04
     steps:
-      - run: "true"
+      - run: echo "All required checks passed."
