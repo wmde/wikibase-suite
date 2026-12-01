@@ -17,9 +17,11 @@ export type ResetOptions = {
 };
 
 export type ComposeConfiguration = {
-	name?: unknown;
 	services?: Record<string, { image?: unknown }>;
+	volumes?: Record<string, { name: string }>;
 };
+
+export const INSTALL_GUIDANCE = 'Wikibase Suite does not appear to be installed. Run "wbs install" to install.';
 
 const repositoryRoot = process.env.WBS_DIR || '/app/wbs';
 const envFile = process.env.ENV_FILE_PATH || join( repositoryRoot, '.env' );
@@ -30,12 +32,16 @@ const REQUIRED_CONFIGURATION_KEYS = [
 	'MW_ADMIN_PASS', 'DB_PASS', 'DB_NAME', 'DB_USER'
 ] as const;
 
-export function missingConfigurationKeys(): string[] {
+function hasInstanceSettings(): boolean {
+	return existsSync( instanceSettingsFile ) || existsSync( localSettingsFile );
+}
+
+function missingConfigurationKeys(): string[] | undefined {
 	if ( !existsSync( envFile ) ) {
-		return [ ...REQUIRED_CONFIGURATION_KEYS ];
+		return undefined;
 	}
 	const config = parseEnvContent( readFileSync( envFile, 'utf8' ) );
-	const requiredKeys = ( existsSync( instanceSettingsFile ) || existsSync( localSettingsFile ) ) ?
+	const requiredKeys = hasInstanceSettings() ?
 		REQUIRED_CONFIGURATION_KEYS.filter( key => key !== 'MW_ADMIN_PASS' && key !== 'DB_PASS' ) :
 		REQUIRED_CONFIGURATION_KEYS;
 	return requiredKeys.filter( ( key ) => !config[ key ]?.trim() );
@@ -102,41 +108,48 @@ async function composeArgs( localImages = false ): Promise<string[]> {
 	return args;
 }
 
-export async function composeServicesAreRunning( localImages = false ): Promise<boolean> {
-	const result = await captureProcess( 'docker', [
-		...await composeArgs( localImages ), 'ps', '--services', '--status', 'running'
-	] );
-	return result.exitCode === 0 && result.stdout.trim().length > 0;
+async function dockerResourceNames( args: string[], kind: 'services' | 'volumes' ): Promise<string[]> {
+	const result = await captureProcess( 'docker', args );
+	if ( result.exitCode !== 0 ) {
+		const detail = result.stderr.trim() || `Docker exited with status ${ result.exitCode }.`;
+		throw new Error( `Could not inspect Wikibase Suite ${ kind }: ${ detail }` );
+	}
+	return result.stdout.trim().split( '\n' ).filter( Boolean );
 }
 
-export async function composeServicesExist( localImages = false ): Promise<boolean> {
-	const result = await captureProcess( 'docker', [
-		...await composeArgs( localImages ), 'ps', '--services', '--all'
-	] );
-	return result.exitCode === 0 && result.stdout.trim().length > 0;
+export async function composeServicesAreRunning(): Promise<boolean> {
+	const services = await dockerResourceNames( [
+		...baseComposeArgs(), 'ps', '--services', '--status', 'running'
+	], 'services' );
+	return services.length > 0;
+}
+
+async function composeServicesExist(): Promise<boolean> {
+	const services = await dockerResourceNames( [ ...baseComposeArgs(), 'ps', '--services', '--all' ], 'services' );
+	return services.length > 0;
 }
 
 async function composeVolumesExist(): Promise<boolean> {
-	try {
-		const projectName = String( ( await composeConfiguration() ).name || '' );
-		if ( !projectName ) {
-			return false;
-		}
-		const volumes = await captureProcess( 'docker', [
-			'volume', 'ls', '--quiet', '--filter', `label=com.docker.compose.project=${ projectName }`
-		] );
-		return volumes.exitCode === 0 && volumes.stdout.trim().length > 0;
-	} catch {
+	const { volumes } = await composeConfiguration();
+	const names = new Set( Object.values( volumes ?? {} ).map( volume => volume.name ) );
+	if ( names.size === 0 ) {
 		return false;
 	}
+	const existing = await dockerResourceNames( [ 'volume', 'ls', '--quiet' ], 'volumes' );
+	return existing.some( name => names.has( name ) );
 }
 
-export async function installedSuiteExists( localImages = false ): Promise<boolean> {
-	return existsSync( instanceSettingsFile ) ||
-		existsSync( localSettingsFile ) ||
-		await composeServicesExist( localImages ) ||
-		await composeVolumesExist();
+export async function installedSuiteExists( servicesExist?: boolean ): Promise<boolean> {
+	return hasInstanceSettings() || ( servicesExist ?? await composeServicesExist() ) || await composeVolumesExist();
 }
+
+function incompleteConfigurationMessage( installed: boolean ): string {
+	return installed ?
+		'Restore or complete the existing Wikibase Suite configuration before starting.' :
+		INSTALL_GUIDANCE;
+}
+
+export class IncompleteConfigurationError extends Error {}
 
 async function buildImages(): Promise<void> {
 	const developmentRoot = join( repositoryRoot, 'development' );
@@ -150,8 +163,10 @@ async function buildImages(): Promise<void> {
 
 export async function up( options: SuiteOptions = {} ): Promise<void> {
 	const missing = missingConfigurationKeys();
-	if ( missing.length ) {
-		throw new Error( `Suite configuration is incomplete. Missing: ${ missing.join( ', ' ) }.` );
+	if ( !missing || missing.length ) {
+		const installed = await installedSuiteExists();
+		const details = missing ? ` The configuration is missing ${ missing.join( ', ' ) }.` : '';
+		throw new IncompleteConfigurationError( `${ incompleteConfigurationMessage( installed ) }${ details }` );
 	}
 	const localImages = options.localImages === true || options.build === true;
 	if ( options.build ) {
@@ -169,11 +184,29 @@ export async function up( options: SuiteOptions = {} ): Promise<void> {
 }
 
 export async function down(): Promise<void> {
+	if ( !configurationExists() && !await installedSuiteExists() ) {
+		console.log( INSTALL_GUIDANCE );
+		return;
+	}
 	await runProcess( 'docker', [ ...await composeArgs(), 'down' ] );
 }
 
 export async function status(): Promise<void> {
-	await runProcess( 'docker', [ ...await composeArgs(), 'ps', '--all' ] );
+	const servicesExist = await composeServicesExist();
+	if ( servicesExist ) {
+		await runProcess( 'docker', [ ...baseComposeArgs(), 'ps', '--all' ] );
+		return;
+	}
+	const installed = await installedSuiteExists( servicesExist );
+	if ( installed ) {
+		console.log( 'Wikibase Suite is stopped. Existing settings or volumes were found.' );
+	}
+	const missing = missingConfigurationKeys();
+	if ( !missing || missing.length ) {
+		console.log( incompleteConfigurationMessage( installed ) );
+	} else if ( !installed ) {
+		console.log( 'Wikibase Suite is configured. Run "wbs up" to start.' );
+	}
 }
 
 export async function reset( options: ResetOptions ): Promise<void> {

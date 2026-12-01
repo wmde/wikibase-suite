@@ -2,6 +2,7 @@ import { confirm, isCancel } from '@clack/prompts';
 import { Option, type Command } from 'commander';
 import process from 'node:process';
 import {
+	INSTALL_GUIDANCE,
 	configurationExists,
 	installedSuiteExists,
 	reset
@@ -20,7 +21,7 @@ async function resetSuite( options: ResetOptions ): Promise<void> {
 	const environmentExists = configurationExists();
 	const suiteCanBeReset = await installedSuiteExists();
 	if ( !installerRunning && !environmentExists && !suiteCanBeReset ) {
-		console.log( 'There is nothing to reset.' );
+		console.log( INSTALL_GUIDANCE );
 		return;
 	}
 	let stopInstaller = options.force === true && installerRunning;

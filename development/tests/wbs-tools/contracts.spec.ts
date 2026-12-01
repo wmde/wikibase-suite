@@ -146,8 +146,13 @@ describe( 'WBS Tools contracts', () => {
 				const output = runTools( root, [ 'dist/wbs.js', 'install', '--local' ], {
 					fakeDocker: shellScript`
 #!/bin/sh
-grep -q "^MW_ADMIN_NAME=CliAdmin$" /app/wbs/.env || exit 99
-touch /app/wbs/docker-called-after-configuration
+case "$*" in
+  *' config --format json') printf '%s\n' '{"name":"wbs-test"}' ;;
+  *' pull'|*' up --detach --wait')
+    grep -q "^MW_ADMIN_NAME=CliAdmin$" /app/wbs/.env || exit 99
+    touch /app/wbs/docker-called-after-configuration
+    ;;
+esac
 `,
 					input: [
 						'cli@example.test',

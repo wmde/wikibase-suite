@@ -89,11 +89,11 @@ async function provisionCertificate(
 	return true;
 }
 
-async function existingInstallState( localImages: boolean ): Promise<ExistingInstallState> {
+async function existingInstallState(): Promise<ExistingInstallState> {
 	const lastAttemptFailed = inspectInstallationAttempt( installationLog ).failed;
-	const servicesRunning = !lastAttemptFailed && await composeServicesAreRunning( localImages );
+	const servicesRunning = !lastAttemptFailed && await composeServicesAreRunning();
 	const persistentInstallExists = !lastAttemptFailed &&
-		( servicesRunning || await installedSuiteExists( localImages ) );
+		( servicesRunning || await installedSuiteExists() );
 	return classifyExistingInstallState( {
 		lastAttemptFailed,
 		servicesRunning,
@@ -189,9 +189,7 @@ export async function launchWebInstaller( options: WebInstallerOptions ): Promis
 	const host = options.local ? 'localhost' :
 		`wbs-installer-${ randomBytes( 4 ).toString( 'hex' ) }.${ serverIp }.nip.io`;
 	const code = accessCode();
-	const installState = await existingInstallState(
-		process.env.WBS_LOCAL_IMAGES === 'true' || options.build
-	);
+	const installState = await existingInstallState();
 	console.log( '🔧 Launching web-based installer...' );
 	console.log();
 	const selfSigned = await provisionCertificate( host, options.local, options.debug );

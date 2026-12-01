@@ -215,9 +215,24 @@ fi
 });
 
 describe('WBS lifecycle command contracts', () => {
+	const completeConfiguration = [
+		'WIKIBASE_PUBLIC_HOST=wikibase.test',
+		'WDQS_PUBLIC_HOST=query.wikibase.test',
+		'MW_ADMIN_NAME=Admin',
+		'MW_ADMIN_EMAIL=admin@example.test',
+		'MW_ADMIN_PASS=test-admin-password',
+		'DB_PASS=test-db-password',
+		'DB_NAME=my_wiki',
+		'DB_USER=sqluser'
+	].join('\n');
+
 	function runLifecycle(
 		command: string,
-		failure = false
+		{ configuration = completeConfiguration, failure = false, state = 'empty' }: {
+			configuration?: string | null;
+			failure?: boolean | 'volume';
+			state?: 'empty' | 'containers' | 'volumes' | 'unrelated-volume';
+		} = {}
 	): {
 		status: number | null;
 		output: string;
@@ -225,31 +240,28 @@ describe('WBS lifecycle command contracts', () => {
 	} {
 		const root = mkdtempSync(join(tmpdir(), 'wbs-lifecycle-'));
 		try {
-			writeFileSync(
-				join(root, '.env'),
-				[
-					'WIKIBASE_PUBLIC_HOST=wikibase.test',
-					'WDQS_PUBLIC_HOST=query.wikibase.test',
-					'MW_ADMIN_NAME=Admin',
-					'MW_ADMIN_EMAIL=admin@example.test',
-					'MW_ADMIN_PASS=test-admin-password',
-					'DB_PASS=test-db-password',
-					'DB_NAME=my_wiki',
-					'DB_USER=sqluser'
-				].join('\n')
-			);
+			if (configuration !== null) {
+				writeFileSync(join(root, '.env'), configuration);
+			}
 			writeFileSync(join(root, 'docker-compose.yml'), 'services: {}\n');
 			writeFileSync(
 				join(root, 'docker'),
 				`#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_DOCKER_LOG"
-if [ "$FAKE_DOCKER_FAILURE" = true ]; then
+if [ "$FAKE_DOCKER_FAILURE" = true ] || [ "$FAKE_DOCKER_FAILURE" = "$1" ]; then
   echo 'Cannot connect to Docker daemon' >&2
   exit 1
 fi
 case "$*" in
-  *'ps --services --status running') echo mysql ;;
+  *'ps --services --status running'|*'ps --services --all')
+    if [ "$FAKE_DOCKER_STATE" = containers ]; then echo mysql; fi ;;
   *'ps --all') echo 'wikibase exited'; echo 'mysql running' ;;
+  *' config --format json') echo '{"volumes":{"mysql-data":{"name":"wbs-test_mysql-data"}}}' ;;
+  'volume ls --quiet')
+    case "$FAKE_DOCKER_STATE" in
+      volumes) echo wbs-test_mysql-data ;;
+      unrelated-volume) echo wbs-test_quickstatements3-data ;;
+    esac ;;
 esac
 `,
 				{ mode: 0o755 }
@@ -267,7 +279,8 @@ esac
 						ENV_FILE_PATH: join(root, '.env'),
 						WBS_LOG_PATH: join(root, 'wbs.log'),
 						FAKE_DOCKER_LOG: log,
-						FAKE_DOCKER_FAILURE: String(failure)
+						FAKE_DOCKER_FAILURE: String(failure),
+						FAKE_DOCKER_STATE: state
 					}
 				}
 			);
@@ -282,31 +295,94 @@ esac
 	}
 
 	it('reconciles a partially running stack instead of returning early', () => {
-		const result = runLifecycle('up');
+		const result = runLifecycle('up', { state: 'containers' });
 		assert.equal(result.status, 0, result.output);
 		assert.match(result.calls, /up --detach --wait/u);
 		assert.doesNotMatch(result.output, /already running/u);
 	});
 
-	it('removes stopped containers through Compose down', () => {
-		const result = runLifecycle('down');
+	it('removes existing containers through Compose down even when configuration is absent', () => {
+		const result = runLifecycle('down', { configuration: null, state: 'containers' });
 		assert.equal(result.status, 0, result.output);
 		assert.match(result.calls, / down$/mu);
 	});
 
+	for (const command of ['down', 'reset']) {
+		it(`points ${command} to install when configuration and installation data are missing`, () => {
+			const result = runLifecycle(command, { configuration: null });
+			assert.equal(result.status, 0, result.output);
+			assert.equal(result.output.trim(), 'Wikibase Suite does not appear to be installed. Run "wbs install" to install.');
+			assert.doesNotMatch(result.calls, / down(?: |$)/mu);
+		});
+	}
+
 	it('shows stopped services alongside running services', () => {
-		const result = runLifecycle('status');
+		const result = runLifecycle('status', { state: 'containers' });
 		assert.equal(result.status, 0, result.output);
 		assert.match(result.output, /wikibase exited/u);
 		assert.match(result.output, /mysql running/u);
 	});
 
+	it('reports a stopped installation when containers are gone and volumes remain', () => {
+		const result = runLifecycle('status', { state: 'volumes' });
+		assert.equal(result.status, 0, result.output);
+		assert.match(result.output, /Wikibase Suite is stopped/u);
+		assert.doesNotMatch(result.calls, /ps --all/u);
+	});
+
+	it('ignores volumes the current Compose configuration does not use', () => {
+		const result = runLifecycle('status', { configuration: null, state: 'unrelated-volume' });
+		assert.equal(result.status, 0, result.output);
+		assert.match(result.output, /Run "wbs install" to install/u);
+	});
+
+	it('points a configured checkout with no instance to up', () => {
+		const result = runLifecycle('status');
+		assert.equal(result.status, 0, result.output);
+		assert.match(result.output, /Wikibase Suite is configured\. Run "wbs up" to start\./u);
+	});
+
+	for (const command of ['status', 'up']) {
+		it(`points ${command} to install when configuration and installation data are missing`, () => {
+			const result = runLifecycle(command, { configuration: null });
+			assert.equal(result.status, command === 'status' ? 0 : 1, result.output);
+			assert.match(result.output, /^Wikibase Suite does not appear to be installed\. Run "wbs install" to install\.$/mu);
+			assert.doesNotMatch(result.output, /The configuration is missing/u);
+			assert.doesNotMatch(result.calls, /up --detach/u);
+		});
+
+		it(`points ${command} to configuration recovery when volumes remain`, () => {
+			const result = runLifecycle(command, { configuration: null, state: 'volumes' });
+			assert.equal(result.status, command === 'status' ? 0 : 1, result.output);
+			assert.match(result.output, /^Restore or complete the existing Wikibase Suite configuration before starting\.$/mu);
+			assert.doesNotMatch(result.output, /wbs install/u);
+			assert.doesNotMatch(result.calls, /up --detach/u);
+		});
+	}
+
+	it('lists missing settings when a configuration file exists', () => {
+		const configuration = completeConfiguration.replace('DB_USER=sqluser', 'DB_USER=');
+		const result = runLifecycle('up', { configuration });
+		assert.equal(result.status, 1, result.output);
+		assert.match(result.output, /The configuration is missing DB_USER\./u);
+		assert.doesNotMatch(result.calls, /up --detach/u);
+	});
+
 	for (const command of ['up', 'down', 'status']) {
 		it(`fails visibly when Docker fails during ${command}`, () => {
-			const result = runLifecycle(command, true);
+			const result = runLifecycle(command, { failure: true });
 			assert.notEqual(result.status, 0);
 			assert.match(result.output, /Cannot connect to Docker daemon/u);
 			assert.doesNotMatch(result.output, /not currently running/u);
+		});
+	}
+
+	for (const [failure, resource] of [[true, 'services'], ['volume', 'volumes']] as const) {
+		it(`stops reset when Docker cannot inspect the ${resource}`, () => {
+			const result = runLifecycle('reset', { failure });
+			assert.notEqual(result.status, 0);
+			assert.ok(result.output.includes(`Could not inspect Wikibase Suite ${resource}: Cannot connect to Docker daemon`));
+			assert.doesNotMatch(result.calls, /down --volumes/u);
 		});
 	}
 });
