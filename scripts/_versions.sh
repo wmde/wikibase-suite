@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Always load the checkout's release metadata. The checked-in tools image is
-# the default, an installer manifest may pin a preview image, and an explicit
+# the default, a preview install may select a GHCR image, and an explicit
 # caller selection remains the final escape hatch.
 explicit_wbs_tools_image="${WBS_TOOLS_IMAGE:-}"
 if [[ -f "$WBS_DIR/.wbs/version" ]]; then

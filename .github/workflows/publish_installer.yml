@@ -14,18 +14,17 @@ on:
         type: string
         required: true
       commit:
-        description: 'Source commit for a complete preview build.'
+        description: 'Source commit for a published preview build.'
         type: string
         required: false
       build_tag:
-        description: 'CI image set tag (dev-RUN-ATTEMPT) for a preview build.'
+        description: 'CI run tag (dev-RUN-ATTEMPT) that published the preview aliases.'
         type: string
         required: false
 
 permissions:
   actions: read
   contents: read
-  packages: read
 
 concurrency:
   group: installer-${{ github.event.pull_request.number || inputs.target || github.ref_name || github.run_id }}
@@ -48,7 +47,7 @@ jobs:
           fi
           if [[ "$TARGET" != wbs@* ]]; then
             [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$BUILD_TAG" =~ ^dev-[1-9][0-9]*-[1-9][0-9]*$ ]] || {
-              echo 'Preview publication requires a commit and complete CI build tag.' >&2
+              echo 'Preview publication requires a commit and CI build tag.' >&2
               exit 1
             }
           elif [[ -n "$COMMIT" || -n "$BUILD_TAG" ]]; then
@@ -82,7 +81,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      packages: read
       deployments: write
     env:
       PREVIEW_TARGET: ${{ inputs.target }}
@@ -93,18 +91,12 @@ jobs:
         with:
           # The privileged publisher always runs trusted default-branch code.
           ref: ${{ github.event.repository.default_branch }}
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish complete preview image set
+      - name: Verify the CI preview build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
         run: .github/scripts/publish-installer.sh prepare-preview
-      - name: Publish preview installer
+      - name: Publish preview checkpoint
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
         run: .github/scripts/publish-installer.sh dispatch-preview
@@ -123,12 +115,10 @@ jobs:
           fi
           pages_url="https://wmde.github.io/wikibase-suite-install"
           page="$pages_url/preview/?$preview_query"
-          pinned="$alias-${SOURCE_COMMIT:0:12}-${BUILD_TAG#dev-}"
           echo "page=$page" >> "$GITHUB_OUTPUT"
           {
             echo '### Preview installer'
             echo
-            echo "Pinned build: $pages_url/$pinned"
             echo "Moving link: $pages_url/$alias"
             echo "Preview page: $page"
           } >> "$GITHUB_STEP_SUMMARY"
