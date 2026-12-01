@@ -1,6 +1,7 @@
 import { describe, it } from 'mocha';
 import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const CLI = resolve('wbs-dev.ts');
@@ -14,6 +15,15 @@ function cli(...args: string[]): SpawnSyncReturns<string> {
 }
 
 describe('wbs-dev command contracts', () => {
+	it('reports the version of the running CLI', () => {
+		const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+		for (const flag of ['--version', '-v']) {
+			const result = cli(flag);
+			assert.equal(result.status, 0, result.stderr);
+			assert.equal(result.stdout.trim(), version);
+		}
+	});
+
 	it('owns test options in the top-level command', () => {
 		const result = cli('test', '--help');
 		assert.equal(result.status, 0, result.stderr);

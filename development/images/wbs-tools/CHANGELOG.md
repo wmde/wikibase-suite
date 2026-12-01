@@ -1,7 +1,11 @@
-# 1.0.2 (2026-11-30)
+# 1.1.0 (2026-12-01)
 
 ## Changes
 
+- feat(wbs-dev): install from source builds
+- fix(wbs-tools): distinguish uninstalled and stopped instances
+- feat(ci): install previews from moving image tags
+- fix(release): publish the images that passed tests without rebuilding
 - fix(wbs-tools): start missing services and show stopped containers
 
 # 1.0.1 (2026-09-03)

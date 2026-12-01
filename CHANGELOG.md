@@ -3,10 +3,12 @@
 ## Changes
 
 - Moves the Wikibase and Wikibase jobrunner services to the `wikibase/wikibase:9` image.
+- fix(wikibase): run database updates on web startup
+- feat(wbs): route public hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
 
 ## Dependency updates
 
-- WBS Tools image from wikibase/wbs-tools:1.0.1 to wikibase/wbs-tools:1.0.2.
+- WBS Tools image from wikibase/wbs-tools:1.0.1 to wikibase/wbs-tools:1.1.0.
 
 # 8.0.1 (2026-09-03)
 

@@ -90,7 +90,7 @@ describe( 'WBS Tools contracts', () => {
 				[ 'run', '--rm', image, 'node', 'dist/wbs.js', 'install', '--help' ],
 				{ encoding: 'utf8' }
 			);
-			for ( const option of [ '--web', '--local', '--from-source', '--debug' ] ) {
+			for ( const option of [ '--web', '--local', '--debug' ] ) {
 				assert.ok( help.includes( option ), `wbs install help does not include ${ option }.` );
 			}
 			assert.throws( () => execFileSync(
@@ -146,8 +146,13 @@ describe( 'WBS Tools contracts', () => {
 				const output = runTools( root, [ 'dist/wbs.js', 'install', '--local' ], {
 					fakeDocker: shellScript`
 #!/bin/sh
-grep -q "^MW_ADMIN_NAME=CliAdmin$" /app/wbs/.env || exit 99
-touch /app/wbs/docker-called-after-configuration
+case "$*" in
+  *' config --format json') printf '%s\n' '{"name":"wbs-test"}' ;;
+  *' pull'|*' up --detach --wait')
+    grep -q "^MW_ADMIN_NAME=CliAdmin$" /app/wbs/.env || exit 99
+    touch /app/wbs/docker-called-after-configuration
+    ;;
+esac
 `,
 					input: [
 						'cli@example.test',
@@ -169,6 +174,7 @@ touch /app/wbs/docker-called-after-configuration
 				assert.match( output.stdout, /Admin password:\s+\S+/u );
 				assert.doesNotMatch( output.stdout, /Database username:|CliDatabasePassword-2026/u );
 				assert.match( readFileSync( join( root, '.env' ), 'utf8' ), /^MW_ADMIN_PASS=$/mu );
+				assert.equal( existsSync( join( root, '.wbs/images.override.yml' ) ), false );
 			} );
 		} );
 	} );
@@ -200,8 +206,12 @@ touch /app/wbs/docker-called-after-configuration
 					], { encoding: 'utf8' } )
 				);
 				const script = `
-					const { applyPreviewImages } = await import( './dist/lib/preview-images.js' );
-					await applyPreviewImages( '/app/wbs', 'pr-942' );
+					const { existsSync } = await import( 'node:fs' );
+					const { savePreviewSelection } = await import( './dist/lib/preview-images.js' );
+					const { installSuite } = await import( './dist/lib/installation.js' );
+					savePreviewSelection( '/app/wbs', 'pr-942' );
+					if ( existsSync( '/app/wbs/.wbs/images.override.yml' ) ) throw new Error( 'Override activated before install.' );
+					await installSuite();
 				`;
 				const result = runTools( root, [ '--input-type=module', '--eval', script ], {
 					environment: { WBS_DIR: '/app/wbs' },
@@ -217,82 +227,66 @@ exit 0
 `
 				} );
 				assert.equal( result.status, 0, result.stderr );
-				const override = readFileSync( join( root, 'docker-compose.override.yml' ), 'utf8' );
+				const override = readFileSync( join( root, '.wbs/images.override.yml' ), 'utf8' );
 				assert.match( override, /wikibase-jobrunner:\n[ ]{4}image: "ghcr\.io\/wmde\/wikibase\/wikibase:pr-942"/u );
 				assert.doesNotMatch( override, /mariadb|traefik/u );
+				assert.equal( existsSync( join( root, 'docker-compose.override.yml' ) ), false );
 				assert.equal( readFileSync( join( root, '.wbs/install.env' ), 'utf8' ),
-					'WBS_TOOLS_IMAGE=ghcr.io/wmde/wikibase/wbs-tools:pr-942\n' );
+					'WBS_PREVIEW_TAG=pr-942\nWBS_TOOLS_IMAGE=ghcr.io/wmde/wikibase/wbs-tools:pr-942\n' );
 			} );
 		} );
 
-		it( 'selects all configured local images for a non-interactive source build', () => {
-			withTemporaryDirectory( 'source-build', ( root ) => {
+		it( 'applies the developer image override over the saved preview selection during installation', () => {
+			withTemporaryDirectory( 'dev-install', ( root ) => {
 				writeConfiguration( root, {}, 'services:\n  wikibase:\n    image: wikibase/wikibase:8\n' );
-				mkdirSync( join( root, 'development' ) );
-				writeFileSync( join( root, 'development/docker-compose.yml' ), 'services: {}\n' );
-				writeFileSync( join( root, 'docker-arguments' ), '' );
-				const script = `
-					const { up } = await import( './dist/lib/compose.js' );
-					await up({ build: true });
-				`;
-				const result = runTools( root, [ '--input-type=module', '--eval', script ], {
+				mkdirSync( join( root, '.wbs' ) );
+				writeFileSync( join( root, '.wbs/install.env' ), 'WBS_PREVIEW_TAG=pr-942\n' );
+				writeFileSync( join( root, 'install-request' ), '' );
+				const override = 'services:\n  wikibase:\n    image: wikibase/wikibase:latest\n    pull_policy: never\n';
+				const result = runTools( root, [ 'dist/wbs.js', 'install', 'worker' ], {
 					environment: {
 						WBS_DIR: '/app/wbs',
 						ENV_FILE_PATH: '/app/wbs/.env',
-						WBS_LOCAL_IMAGE_REPOSITORY: 'registry.example.test/wikibase',
-						WBS_LOCAL_IMAGE_TAG: 'test-tag'
+						INSTALLATION_LOG_PATH: '/app/wbs/installation.log',
+						LAUNCH_TRIGGER_PATH: '/app/wbs/install-request',
+						WBS_INSTALL_IMAGE_OVERRIDE: override
 					},
 					fakeDocker: shellScript`
 #!/bin/sh
 printf "%s\\n" "$@" >> /app/wbs/docker-arguments
-printf "%s\\n" --- >> /app/wbs/docker-arguments
-for argument in "$@"; do
-  if [ "$argument" = config ]; then
-    printf '%s\n' '{"services":{"wikibase":{"image":"wikibase/wikibase:8"}}}'
-    exit 0
-  fi
-done
 `
 				} );
 				assert.equal( result.status, 0, result.stderr );
 				const dockerArguments = readFileSync( join( root, 'docker-arguments' ), 'utf8' );
-				assert.match( dockerArguments, /pnpm exec tsx wbs-dev\.ts build all/u );
-				assert.match( dockerArguments, /--env-file\n\/app\/wbs\/\.env/u );
-				assert.match( dockerArguments, /--file\n\/app\/wbs\/docker-compose\.yml/u );
-				assert.match( readFileSync( join( root, '.wbs/local-images.override.yml' ), 'utf8' ), /wikibase:\n[ ]{4}image: "registry\.example\.test\/wikibase\/wikibase:test-tag"/u );
+				assert.match( dockerArguments, /--file\n\/app\/wbs\/\.wbs\/images\.override\.yml\nup/u );
+				assert.equal( readFileSync( join( root, '.wbs/images.override.yml' ), 'utf8' ), override );
 			} );
 		} );
 
-		it( 'passes the missing pull policy through for remote local images', () => {
-			withTemporaryDirectory( 'remote-local-images', ( root ) => {
+		it( 'uses the supplied CI image override for both pull and startup', () => {
+			withTemporaryDirectory( 'ci-images', ( root ) => {
 				writeConfiguration( root, {}, 'services:\n  wikibase:\n    image: wikibase/wikibase:8\n' );
+				const override = 'services:\n  wikibase:\n    image: ghcr.io/example/wikibase/wikibase:ci-build\n    pull_policy: missing\n';
 				const script = `
-					const { up } = await import( './dist/lib/compose.js' );
-					await up({ localImages: true, update: true });
+					const { installSuite } = await import( './dist/lib/installation.js' );
+					await installSuite();
 				`;
 				const result = runTools( root, [ '--input-type=module', '--eval', script ], {
 					environment: {
 						WBS_DIR: '/app/wbs',
 						ENV_FILE_PATH: '/app/wbs/.env',
-						WBS_LOCAL_IMAGE_REPOSITORY: 'ghcr.io/example/wikibase',
-						WBS_LOCAL_IMAGE_TAG: 'ci-build',
-						WBS_LOCAL_IMAGE_PULL_POLICY: 'missing'
+						WBS_INSTALL_IMAGE_OVERRIDE: override
 					},
 					fakeDocker: shellScript`
 #!/bin/sh
-for argument in "$@"; do
-  if [ "$argument" = config ]; then
-    printf '%s\n' '{"services":{"wikibase":{"image":"wikibase/wikibase:8"}}}'
-    exit 0
-  fi
-done
-exit 0
+printf '%s\n' "$*" >> /app/wbs/docker-arguments
 `
 				} );
 				assert.equal( result.status, 0, result.stderr );
-				const override = readFileSync( join( root, '.wbs/local-images.override.yml' ), 'utf8' );
-				assert.match( override, /wikibase:\n[ ]{4}image: "ghcr\.io\/example\/wikibase\/wikibase:ci-build"/u );
-				assert.match( override, /pull_policy: "missing"/u );
+				assert.equal( readFileSync( join( root, '.wbs/images.override.yml' ), 'utf8' ), override );
+				const calls = readFileSync( join( root, 'docker-arguments' ), 'utf8' );
+				assert.match( calls, /\.wbs\/images\.override\.yml pull$/mu );
+				assert.match( calls, /\.wbs\/images\.override\.yml up --detach --wait$/mu );
 			} );
 		} );
 	} );
