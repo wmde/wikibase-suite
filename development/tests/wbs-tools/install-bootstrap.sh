@@ -21,6 +21,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+write_fixture_launcher() {
+  local launcher="$1"
+  cat > "$launcher" <<'EOF'
+#!/usr/bin/env bash
+if [[ -z "${WBS_TOOLS_IMAGE:-}" ]]; then source "$WBS_DIR/.wbs/version"; fi
+printf '%s\n' "$WBS_TOOLS_IMAGE" > "$WBS_DIR/wbs-tools-image"
+printf '%s\n' "$@" > "$WBS_DIR/wbs-invocation"
+EOF
+  chmod +x "$launcher"
+}
+
 create_commit() {
   local fixture_repo="$1"
   local version="$2"
@@ -42,11 +53,8 @@ create_fixture_remote() {
   git -C "$fixture_repo" config user.email "installer-test@example.invalid"
   git -C "$fixture_repo" config user.name "WBS tools test"
 
-  mkdir -p "$fixture_repo/scripts"
-  # shellcheck disable=SC2016 # The generated fixture expands these variables when invoked.
-  printf '#!/usr/bin/env bash\nif [[ -z "${WBS_TOOLS_IMAGE:-}" ]]; then source "$WBS_DIR/.wbs/version"; fi\nprintf "%%s\\n" "$WBS_TOOLS_IMAGE" > "$WBS_DIR/wbs-tools-image"\nprintf "%%s\\n" "$@" > "$WBS_DIR/wbs-invocation"\n' > "$fixture_repo/scripts/run-wbs-tools.sh"
-  chmod +x "$fixture_repo/scripts/run-wbs-tools.sh"
-  git -C "$fixture_repo" add scripts/run-wbs-tools.sh
+  write_fixture_launcher "$fixture_repo/wbs"
+  git -C "$fixture_repo" add wbs
 
   create_commit "$fixture_repo" "1.9.0" "wikibase/wbs-tools:0.9.0"
   git -C "$fixture_repo" tag 'wbs@1.9.0'
@@ -183,10 +191,8 @@ prerelease_remote="$TEST_ROOT/prerelease-only.git"
 git init -q "$prerelease_repo"
 git -C "$prerelease_repo" config user.email "installer-test@example.invalid"
 git -C "$prerelease_repo" config user.name "WBS tools test"
-mkdir -p "$prerelease_repo/scripts"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$prerelease_repo/scripts/run-wbs-tools.sh"
-chmod +x "$prerelease_repo/scripts/run-wbs-tools.sh"
-git -C "$prerelease_repo" add scripts/run-wbs-tools.sh
+write_fixture_launcher "$prerelease_repo/wbs"
+git -C "$prerelease_repo" add wbs
 create_commit "$prerelease_repo" "2.0.0-rc.1"
 git -C "$prerelease_repo" tag 'wbs@2.0.0-rc.1'
 git clone -q --bare "$prerelease_repo" "$prerelease_remote"
@@ -202,9 +208,7 @@ local_checkout="$TEST_ROOT/local-checkout"
 mkdir -p "$local_checkout/scripts"
 git init -q "$local_checkout"
 cp "$REPO_DIR/install" "$local_checkout/install"
-# shellcheck disable=SC2016 # The generated fixture expands these variables when invoked.
-printf '#!/usr/bin/env bash\nif [[ -z "${WBS_TOOLS_IMAGE:-}" ]]; then source "$WBS_DIR/.wbs/version"; fi\nprintf "%%s\\n" "$WBS_TOOLS_IMAGE" > "$WBS_DIR/wbs-tools-image"\nprintf "%%s\\n" "$@" > "$WBS_DIR/wbs-invocation"\n' > "$local_checkout/scripts/run-wbs-tools.sh"
-chmod +x "$local_checkout/scripts/run-wbs-tools.sh"
+write_fixture_launcher "$local_checkout/wbs"
 mkdir -p "$local_checkout/.wbs"
 printf 'WBS_VERSION=1.10.0\nWBS_TOOLS_IMAGE=wikibase/wbs-tools:1.0.0\n' \
   > "$local_checkout/.wbs/version"

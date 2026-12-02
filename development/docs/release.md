@@ -77,4 +77,4 @@ Standalone **Build and Test** runs publish installer links for same-repository P
 
 A fresh preview starts at the published commit on the source branch and records the moving GHCR tag in `.wbs/install.env`. Installation writes the image selection to `.wbs/images.override.yml`. A data reset clears the override, and reinstalling recreates it from the saved tag. Put any customizations in `docker-compose.override.yml`, which WBS loads last.
 
-To advance a preview, run `git pull` from its checkout, then `./scripts/run-wbs-tools.sh up --update` to pull the selected images and start services. An installation created with an older pinned preview link can be reinstalled from the moving link.
+To advance a preview, run `git pull` from its checkout, then `./wbs up --update` to pull the selected images and start services. An installation created with an older pinned preview link can be reinstalled from the moving link.

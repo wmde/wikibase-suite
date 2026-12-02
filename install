@@ -129,6 +129,6 @@ if [[ "$WBS_BOOTSTRAP_TERMINAL_AVAILABLE" == true ]]; then
   # Hand all terminal streams to the delegated installer. Docker uses stdout to
   # size its container TTY, so leaving it attached to tee would collapse prompts
   # even though stdin is interactive. WBS Tools records its own output from here.
-  exec "$WBS_DIR/scripts/run-wbs-tools.sh" install "${RUNTIME_ARGS[@]}" <&4 >&4 2>&4
+  exec "$WBS_DIR/wbs" install "${RUNTIME_ARGS[@]}" <&4 >&4 2>&4
 fi
-exec "$WBS_DIR/scripts/run-wbs-tools.sh" install "${RUNTIME_ARGS[@]}"
+exec "$WBS_DIR/wbs" install "${RUNTIME_ARGS[@]}"
