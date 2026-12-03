@@ -23,6 +23,26 @@ BOOTSTRAP_PULLED_TOOLS=false
 WBS_DOCKER_BOOTSTRAPPED=false
 WBS_BOOTSTRAP_TERMINAL_AVAILABLE=false
 
+register_wbs_command() {
+  local bin_dir=/usr/local/bin
+  local link="$bin_dir/wbs"
+  local launcher="$WBS_DIR/wbs"
+
+  # Register the default root-owned Linux install as a system command.
+  if [[ "$EUID" == 0 && ":${PATH:-}:" == *":$bin_dir:"* && "$(uname -s)" == Linux &&
+    "$WBS_DIR" == ~root/wikibase-suite && -O "$WBS_DIR" && ! -L "$WBS_DIR" && -x "$launcher" ]]; then
+    if ! type -P wbs > /dev/null; then
+      ln -sT -- "$launcher" "$link" 2>/dev/null || true
+    fi
+    if [[ "$(type -P wbs)" == "$link" && "$(readlink "$link")" == "$launcher" ]]; then
+      printf 'Run "wbs status" to check Wikibase Suite from any directory.\n'
+      return
+    fi
+  fi
+
+  printf 'Run %q status to check Wikibase Suite.\n' "$launcher"
+}
+
 # The supported `curl ... | bash` invocation consumes stdin with the script,
 # while direct interactive execution already has a terminal there. Open the
 # controlling terminal explicitly before tee redirects output so both forms can
@@ -109,6 +129,8 @@ if [[ "$WBS_TOOLS_IMAGE_EXPLICIT" != true ]]; then
     unset WBS_TOOLS_SKIP_PULL
   fi
 fi
+
+register_wbs_command
 
 WBS_STATE_DIR="$WBS_DIR/.wbs"
 WBS_LOG_PATH="$WBS_STATE_DIR/logs/wbs.log"

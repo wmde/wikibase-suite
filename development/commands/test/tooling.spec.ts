@@ -8,6 +8,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -128,7 +129,7 @@ exit 0
 		}
 	});
 
-	it('uses its own checkout and pulls a missing tools image when invoked from elsewhere', () => {
+	it('uses its own checkout and pulls a missing tools image when invoked through a PATH symlink', () => {
 		const fixture = mkdtempSync(join(tmpdir(), 'wbs-tools-runtime-'));
 		const dockerLog = join(fixture, 'docker.log');
 		const imageReady = join(fixture, 'image-ready');
@@ -147,8 +148,9 @@ fi
 		chmodSync(fakeDocker, 0o755);
 
 		try {
+			symlinkSync(resolve('../wbs'), join(fixture, 'wbs'));
 			const result = spawnSync(
-				resolve('../wbs'),
+				'wbs',
 				['status'],
 				{
 					cwd: fixture,
