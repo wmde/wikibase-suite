@@ -48,11 +48,9 @@ RUN savedAptMark="$(apt-mark showmanual)"; \
         calendar \
         intl \
         mbstring \
-        mysqli \
-        opcache \
-        ; \
+        mysqli; \
     \
-    pecl install APCu-5.1.21; \
+    pecl install APCu-5.1.28; \
         docker-php-ext-enable \
         apcu \
         ; \

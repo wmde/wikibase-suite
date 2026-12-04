@@ -1,3 +1,25 @@
+# 9.0.0 (2026-10-23)
+
+## Dependency updates
+
+- PHP base image from 8.3.37 to 8.5.13 (Apache, Debian Bookworm). [PHP 8.5.13 changelog](https://www.php.net/ChangeLog-8.php#8.5.13)
+- APCu from 5.1.21 to 5.1.28 for PHP 8.5 compatibility. [APCu changelog](https://pecl.php.net/package-changelog.php?package=APCu&release=5.1.28)
+- MediaWiki from 1.46.2 to 1.47.0-rc.1 ([Release notes](https://phabricator.wikimedia.org/source/mediawiki/browse/REL1_47/RELEASE-NOTES-1.47)).
+- MediaWiki REL1_47 ([Diff](https://github.com/wikimedia/mediawiki/compare/5b13bf6feef30a6876a5dfcd4219e569142b4088...86c70b14d84141bb808cb9af62f222f06da2ddbb)).
+- Wikibase REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-Wikibase/compare/f4439bff9baebaa027a7b37be2bcaa8019b8f861...2ecc5b579c3a67c0a9c29ba0a3cc7c587f32f5bc)).
+- WikibaseEdtf master ([Diff](https://github.com/ProfessionalWiki/WikibaseEdtf/compare/23d233ca8a5b29de55735b276b682f115eaff688...80680d14e309c715fdb0ab0faaad8bad232c7a95)).
+- EntitySchema REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-EntitySchema/compare/8744b3ce1421b69d442e5f28255c90fe431a81cc...174c3bc575a3a54804314d9f32cfdfc5faf2506e)).
+- WikibaseManifest REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-WikibaseManifest/compare/2b51fbf491251f1dc8cccaa926e2c391729b51a9...945b9873c74e29992b1a8289ff8306295adf7f36)).
+- Babel REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-Babel/compare/230f87efdb1c25e47a7957510b576a25b3c9e740...5761feb128b848388b28b94a98f87965a893bf89)).
+- cldr REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-cldr/compare/db24690ec0c55a85a7b056392faaf2e2e3b88d04...22c8e7bcf74c21dc49863fc685b579274fc5d4db)).
+- UniversalLanguageSelector REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-UniversalLanguageSelector/compare/ddc5f9e10c4657cbe4f5eae2b4d401a634561e48...bb7a3aa7fffa5d939357157b8799d9fe2bf5bbda)).
+- Elastica REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-Elastica/compare/95f908d2f9f80939d4e0546023405305b436379b...0b569d1423a4f0efab2e3684189a136cf474319d)).
+- CirrusSearch REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-CirrusSearch/compare/69e99251173745d119b8cb1cef7f761a02bdbd77...fd3f03aa6f93e567ef35ff145975c9db88828cff)).
+- WikibaseCirrusSearch REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch/compare/c0e9eec7ebce110077fb7e492095b4ee85e58f8b...753e081e26dee3d9a77b99b5bdb265488ec133f2)).
+- OAuth REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-OAuth/compare/c92da9c9b5cf51aacab5e58a9e6a07d034664955...a85c30e97a6dc98fee166461a584bfc97c05698d)).
+- PluggableAuth REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-PluggableAuth/compare/1224083a4ecb8f12b9198921f6dc5a09acaa494c...9539213b2956de75817a1466a55b463e501e78b0)).
+- WSOAuth REL1_47 ([Diff](https://github.com/wikimedia/mediawiki-extensions-WSOAuth/compare/63da4d1e21cec7d9af97e3a0b38717525b9fd3d3...9493017f6c29338a9693233b9a6c2ef38c7af6d8)).
+
 # 8.3.0 (2026-11-19)
 
 ## Changes

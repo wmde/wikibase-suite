@@ -1,3 +1,9 @@
+# 2.2.3 (2026-11-30)
+
+## Dependency updates
+
+- Wikidata Query GUI main ([Diff](https://gitlab.wikimedia.org/repos/wmde/wikidata-query-gui/-/compare/046c3e036074a66ccc00f902afd669971c2fcdc4...47745da94932b1db52e1cf02b8c6c107d52807f1)).
+
 # 2.2.2 (2026-11-19)
 
 ## Dependency updates

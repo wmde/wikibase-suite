@@ -1,7 +1,8 @@
-# Unreleased
+# 9.0.0 (2026-11-30)
 
 ## Changes
 
+- Moves the Wikibase and Wikibase jobrunner services to the `wikibase/wikibase:9` image.
 - fix(wikibase): run database updates on web startup
 - feat(wbs): route public hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
 
