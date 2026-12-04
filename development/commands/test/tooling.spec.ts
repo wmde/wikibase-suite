@@ -8,6 +8,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,11 +36,11 @@ exit 0
 				'bash',
 				[
 					'-c',
-					'source "$1"; SCRIPTS_DIR="$(dirname "$1")"; ' +
+					'source "$1"; SCRIPTS_DIR="$(dirname "$1")/scripts"; ' +
 						'WBS_SKIP_DEPENDENCY_INSTALLS=false; ' +
 						'DEBUG=false; prepare_install_runtime',
 					'bash',
-					resolve('../scripts/run-wbs-tools.sh')
+					resolve('../wbs')
 				],
 				{
 					encoding: 'utf8',
@@ -89,8 +90,8 @@ exit 0
 		);
 	});
 
-	it('runs development lifecycle commands with the local tools image', () => {
-		const fixture = mkdtempSync(join(tmpdir(), 'wbs-development-launcher-'));
+	it('runs lifecycle commands with an explicitly selected local tools image', () => {
+		const fixture = mkdtempSync(join(tmpdir(), 'wbs-local-tools-image-'));
 		const dockerLog = join(fixture, 'docker.log');
 		const fakeDocker = join(fixture, 'docker');
 		writeFileSync(
@@ -103,22 +104,22 @@ exit 0
 		chmodSync(fakeDocker, 0o755);
 
 		try {
-			const result = spawnSync(resolve('wbs'), ['status'], {
+			const result = spawnSync(resolve('../wbs'), ['status'], {
 				encoding: 'utf8',
 				env: {
 					...process.env,
 					FAKE_DOCKER_LOG: dockerLog,
 					PATH: `${fixture}:${process.env.PATH}`,
 					WBS_DIR: fixture,
-					WBS_TOOLS_IMAGE: '',
-					WBS_TOOLS_SKIP_PULL: ''
+					WBS_TOOLS_IMAGE: 'wikibase/wbs-tools:latest',
+					WBS_TOOLS_SKIP_PULL: 'true'
 				}
 			});
 			assert.equal(result.status, 0, result.stderr);
 			assert.doesNotMatch(result.stdout, /Docker installed/u);
 			const commands = readFileSync(dockerLog, 'utf8');
 			assert.match(commands, /image inspect wikibase\/wbs-tools:latest/u);
-			assert.match(commands, /node \/app\/dist\/wbs\.js status/u);
+			assert.match(commands, /wikibase\/wbs-tools:latest node \/app\/dist\/wbs\.js status/u);
 			assert.doesNotMatch(
 				commands,
 				/^(?:info|pull|--version|compose version)/mu
@@ -128,7 +129,7 @@ exit 0
 		}
 	});
 
-	it('pulls a missing tools image once before running a lifecycle command', () => {
+	it('uses its own checkout and pulls a missing tools image when invoked through a PATH symlink', () => {
 		const fixture = mkdtempSync(join(tmpdir(), 'wbs-tools-runtime-'));
 		const dockerLog = join(fixture, 'docker.log');
 		const imageReady = join(fixture, 'image-ready');
@@ -147,17 +148,19 @@ fi
 		chmodSync(fakeDocker, 0o755);
 
 		try {
+			symlinkSync(resolve('../wbs'), join(fixture, 'wbs'));
 			const result = spawnSync(
-				resolve('../scripts/run-wbs-tools.sh'),
+				'wbs',
 				['status'],
 				{
+					cwd: fixture,
 					encoding: 'utf8',
 					env: {
 						...process.env,
 						FAKE_DOCKER_LOG: dockerLog,
 						FAKE_IMAGE_READY: imageReady,
 						PATH: `${fixture}:${process.env.PATH}`,
-						WBS_DIR: fixture,
+						WBS_DIR: '',
 						WBS_LOG_PATH: join(fixture, 'wbs.log'),
 						WBS_TOOLS_IMAGE: 'example/wbs-tools:9'
 					}
@@ -165,6 +168,7 @@ fi
 			);
 			assert.equal(result.status, 0, result.stderr);
 			const commands = readFileSync(dockerLog, 'utf8');
+			assert.ok(commands.includes(`-w ${resolve('..')} `));
 			assert.match(commands, /^image inspect example\/wbs-tools:9$/mu);
 			assert.match(commands, /^pull example\/wbs-tools:9$/mu);
 			assert.match(
@@ -192,7 +196,7 @@ fi
 		try {
 			const logPath = join(fixture, 'wbs.log');
 			const result = spawnSync(
-				resolve('../scripts/run-wbs-tools.sh'),
+				resolve('../wbs'),
 				['status'],
 				{
 					encoding: 'utf8',
@@ -228,14 +232,13 @@ describe('wbs-dev install', () => {
 			}
 			mkdirSync(join(developmentRoot, 'tests'));
 			mkdirSync(join(developmentRoot, 'commands/build'), { recursive: true });
-			mkdirSync(join(root, 'scripts'));
 			writeFileSync(join(root, 'docker'), `#!/bin/sh
 echo '{"services":{"wikibase":{"image":"wikibase/wikibase:8"},"wikibase-jobrunner":{"image":"ghcr.io/wmde/wikibase/wikibase:pr-123"},"mysql":{"image":"mariadb:10.11"}}}'
 `, { mode: 0o755 });
 			writeFileSync(join(developmentRoot, 'commands/build/image.sh'), `#!/bin/sh
 touch "../built-$1"
 `, { mode: 0o755 });
-			writeFileSync(join(root, 'scripts/run-wbs-tools.sh'), `#!/bin/sh
+			writeFileSync(join(root, 'wbs'), `#!/bin/sh
 set -eu
 test -f "$WBS_DIR/built-wbs-tools"
 test -f "$WBS_DIR/built-wikibase"

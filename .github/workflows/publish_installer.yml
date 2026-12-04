@@ -1,16 +1,14 @@
 name: Publish Installer
 
 on:
-  pull_request_target:
-    types:
-      - closed
+  delete:
   push:
     tags:
       - 'wbs@*'
   workflow_dispatch:
     inputs:
       target:
-        description: 'PR (pr-942), branch (branch:release/wbs-8), or WBS tag.'
+        description: 'Branch (branch:feature/example) or WBS release tag.'
         type: string
         required: true
       commit:
@@ -21,18 +19,22 @@ on:
         description: 'CI run tag (dev-RUN-ATTEMPT) that published the preview aliases.'
         type: string
         required: false
+      pr:
+        description: 'Optional PR number for the deployment link.'
+        type: string
+        required: false
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: installer-${{ github.event.pull_request.number || inputs.target || github.ref_name || github.run_id }}
+  group: installer-${{ inputs.target || (github.event_name == 'delete' && format('branch:{0}', github.event.ref)) || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   validate-manual-target:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.target, 'branch:')
     runs-on: ubuntu-24.04
     steps:
       - name: Validate publication target
@@ -41,41 +43,34 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           BUILD_TAG: ${{ inputs.build_tag }}
         run: |
-          if [[ ! "$TARGET" =~ ^(pr-[1-9][0-9]*|branch:(main|release/wbs-[1-9][0-9]*)|wbs@[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+          if [[ ! "$TARGET" =~ ^wbs@[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid publication target: $TARGET." >&2
             exit 1
           fi
-          if [[ "$TARGET" != wbs@* ]]; then
-            [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$BUILD_TAG" =~ ^dev-[1-9][0-9]*-[1-9][0-9]*$ ]] || {
-              echo 'Preview publication requires a commit and CI build tag.' >&2
-              exit 1
-            }
-          elif [[ -n "$COMMIT" || -n "$BUILD_TAG" ]]; then
+          if [[ -n "$COMMIT" || -n "$BUILD_TAG" ]]; then
             echo 'Release publication does not take a CI preview commit or build tag.' >&2
             exit 1
           fi
 
-  cleanup-pr:
-    if: github.event_name == 'pull_request_target'
+  cleanup-branch:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          # A PR-close event must only run trusted cleanup code from the base branch.
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Remove PR installer publications
+      - name: Remove the branch installer
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: .github/scripts/publish-installer.sh cleanup-pr
+          SOURCE_BRANCH: ${{ github.event.ref }}
+        run: .github/scripts/publish-installer.sh cleanup-branch
 
   publish-preview:
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      inputs.build_tag != '' &&
-      (startsWith(inputs.target, 'pr-') || startsWith(inputs.target, 'branch:'))
+      startsWith(inputs.target, 'branch:')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -96,65 +91,28 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
         run: .github/scripts/publish-installer.sh prepare-preview
-      - name: Publish preview checkpoint
+      - name: Publish preview installer
+        id: publish_preview
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
         run: .github/scripts/publish-installer.sh dispatch-preview
       - name: Summarize preview installer
-        id: preview_links
+        env:
+          PREVIEW_PAGE: ${{ steps.publish_preview.outputs.page_url }}
         run: |
-          if [[ "$PREVIEW_TARGET" == pr-* ]]; then
-            alias="$PREVIEW_TARGET"
-            pr="${PREVIEW_TARGET#pr-}"
-            preview_query="pr=$pr"
-            echo "pr=$pr" >> "$GITHUB_OUTPUT"
-          else
-            branch="${PREVIEW_TARGET#branch:}"
-            alias="branch-${branch//\//-}"
-            preview_query="branch=$branch"
-          fi
-          pages_url="https://wmde.github.io/wikibase-suite-install"
-          page="$pages_url/preview/?$preview_query"
-          echo "page=$page" >> "$GITHUB_OUTPUT"
           {
             echo '### Preview installer'
             echo
-            echo "Moving link: $pages_url/$alias"
-            echo "Preview page: $page"
+            echo "[Open the preview installer]($PREVIEW_PAGE)"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Link the installer preview on the pull request
-        if: steps.preview_links.outputs.pr != ''
+      - name: Link preview to PR
+        if: inputs.pr != ''
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.preview_links.outputs.pr }}
-          PREVIEW_PAGE: ${{ steps.preview_links.outputs.page }}
-        run: |
-          set -euo pipefail
-          environment="Installer preview (PR #$PR_NUMBER)"
-          deployments="repos/$GITHUB_REPOSITORY/deployments"
-          # GitHub hides the link when the deployment is for an older PR commit.
-          deployment_id="$(gh api "$deployments" --method GET -f environment="$environment" \
-            -f sha="$SOURCE_COMMIT" -F per_page=1 --jq '.[0].id // empty')"
-          if [[ -n "$deployment_id" ]]; then
-            state="$(gh api "$deployments/$deployment_id/statuses" --method GET \
-              -F per_page=1 --jq '.[0].state // empty')"
-            if [[ "$state" == success ]]; then exit 0; fi
-          fi
-
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 \
-            --connect-timeout 3 --max-time 5 --output /dev/null "$PREVIEW_PAGE"
-          pr_head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
-            --jq 'select(.state == "open") | .head.sha')"
-          if [[ "$pr_head" != "$SOURCE_COMMIT" ]]; then exit 0; fi
-
-          if [[ -z "$deployment_id" ]]; then
-            deployment_id="$(gh api "$deployments" --method POST -f ref="$SOURCE_COMMIT" \
-              -f environment="$environment" -F auto_merge=false -F 'required_contexts[]' --jq '.id')"
-          fi
-          gh api "$deployments/$deployment_id/statuses" --method POST --silent \
-            -f state=success -f description='Preview installer available' -f environment_url="$PREVIEW_PAGE" \
-            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          PR_NUMBER: ${{ inputs.pr }}
+          PREVIEW_PAGE: ${{ steps.publish_preview.outputs.page_url }}
+        run: .github/scripts/publish-installer.sh link-preview-to-pr
 
   publish-release:
     if: >-
@@ -172,10 +130,12 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: ${{ github.event_name == 'push' && github.ref || inputs.target }}
+          # A manual run uses the selected workflow revision to publish any release tag.
+          ref: ${{ github.sha }}
 
       - name: Publish release installer
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
+          RELEASE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.target }}
         run: .github/scripts/publish-installer.sh publish-release

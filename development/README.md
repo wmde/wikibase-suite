@@ -14,13 +14,13 @@ This directory contains the build, test, update, and release tooling for Wikibas
    docker buildx version
    ```
 
-2. Add the checkout's `wikibase-suite/development` directory to your shell's `PATH`. This makes both `wbs-dev` and the development version of `wbs` available from any working directory:
+2. Add the checkout's `wikibase-suite/development` directory to your shell's `PATH` to make `wbs-dev` available from any working directory.
 
    ```bash
    export PATH="$PATH:/path/to/wikibase-suite/development"
    ```
 
-   Add that line, with the absolute path to your checkout, to your shell configuration to keep it across sessions. Without changing `PATH`, run commands as `./wbs-dev` and `./wbs` from `wikibase-suite/development`, or as `development/wbs-dev` and `development/wbs` from the repository root.
+   Add that line, with the absolute path to your checkout, to your shell configuration to keep it across sessions. You can also run `./development/wbs-dev` from the repository root.
 
 3. For manual testing, map the local Suite domains in `/etc/hosts`:
 
@@ -28,14 +28,14 @@ This directory contains the build, test, update, and release tooling for Wikibas
    127.0.0.1 wikibase.test query.wikibase.test
    ```
 
-4. Get familiar with the two command interfaces:
+4. Run both help commands from the repository root.
 
    ```bash
    wbs-dev -h
-   wbs -h
+   ./wbs -h
    ```
 
-   Use `wbs-dev` to build, test, lint, prepare updates, and make releases. Use `wbs` to configure and operate a Suite instance from the checkout. Every subcommand has its own help, for example `wbs-dev test -h` or `wbs up -h`.
+   Use `wbs-dev` to build, test, lint, prepare updates, and make releases. Use `./wbs` to configure and operate the Suite instance in the checkout. Every subcommand has its own help, for example `wbs-dev test -h` or `./wbs up -h`.
 
 ## Development cycle
 
@@ -68,10 +68,17 @@ The install records the source image selection in `.wbs/images.override.yml`. Af
 
 ```bash
 wbs-dev build wikibase
-wbs up
+./wbs up
 ```
 
-`wbs down` preserves the source image selection. Removing instance data with `wbs reset` also clears the generated image selection. See the [reset documentation](../docs/operate/reset.md) for what reset can remove.
+`./wbs down` preserves the source image selection. Removing instance data with `./wbs reset` also clears the generated image selection. See the [reset documentation](../docs/operate/reset.md) for what reset can remove.
+
+When changing WBS Tools itself, build the local Tools image and select it for the command you’re testing.
+
+```bash
+wbs-dev build wbs-tools
+WBS_TOOLS_IMAGE=wikibase/wbs-tools:latest WBS_TOOLS_SKIP_PULL=true ./wbs status
+```
 
 When an image or WBS itself is ready for release preparation, run the update interview for the relevant projects or for all projects:
 
