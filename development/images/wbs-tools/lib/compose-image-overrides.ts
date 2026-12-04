@@ -22,7 +22,7 @@ export function composeImageServices( config: ComposeConfiguration ): ComposeIma
 
 export function suiteImageServices(
 	config: ComposeConfiguration,
-	repositories = [ 'wikibase/' ]
+	repositories = [ 'wikibase/', 'ghcr.io/wmde/wikibase/' ]
 ): Array<ComposeImageService & { imageName: string }> {
 	return composeImageServices( config ).flatMap( ( service ) => {
 		const repository = repositories.find( prefix => service.image.startsWith( prefix ) );

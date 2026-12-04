@@ -1,13 +1,13 @@
-# Unreleased
+# 8.1.0-fv.3 (2026-11-11)
+
+- Adds the Federated Values alpha to the Suite 8 configuration and documentation layout while using MediaWiki 1.45.
+- Uses the branch preview installer and its GHCR images for alpha installations.
+- Documents new installations and the existing Suite 7 to 8 migration path for Federated Values instances.
 
 ## Changes
 
 - fix(wikibase): run database updates on web startup
 - feat(wbs): route public hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
-
-## Dependency updates
-
-- WBS Tools image from wikibase/wbs-tools:1.0.1 to wikibase/wbs-tools:1.1.0.
 
 # 8.0.1 (2026-09-03)
 
