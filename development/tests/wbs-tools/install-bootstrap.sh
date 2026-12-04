@@ -159,13 +159,14 @@ test "$(git -C "$TEST_ROOT/commit/wikibase-suite" rev-parse HEAD)" = "$commit_re
 
 # A preview tracks its source branch at the published commit and saves the
 # preview tag for image selection during installation.
-WBS_REF="$commit_ref" WBS_SOURCE_BRANCH='feature/preview' WBS_PREVIEW_TAG='pr-942' \
+preview_tag='branch-feature--preview'
+WBS_REF="$commit_ref" WBS_SOURCE_BRANCH='feature/preview' WBS_PREVIEW_TAG="$preview_tag" \
   run_bootstrap tracking "$fixture_remote"
 preview_checkout="$TEST_ROOT/tracking/wikibase-suite"
 test "$(git -C "$preview_checkout" rev-parse HEAD)" = "$commit_ref"
 test "$(git -C "$preview_checkout" rev-parse --abbrev-ref HEAD)" = 'feature/preview'
 test "$(git -C "$preview_checkout" rev-parse --abbrev-ref '@{upstream}')" = 'origin/feature/preview'
-grep -qx 'WBS_PREVIEW_TAG=pr-942' "$preview_checkout/.wbs/install.env"
+grep -Fxq "WBS_PREVIEW_TAG=$preview_tag" "$preview_checkout/.wbs/install.env"
 test ! -e "$preview_checkout/docker-compose.override.yml"
 test ! -e "$preview_checkout/.wbs/images.override.yml"
 

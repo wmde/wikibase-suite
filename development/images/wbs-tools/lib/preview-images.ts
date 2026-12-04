@@ -5,7 +5,7 @@ import { composeOverride, suiteImageServices } from './compose-image-overrides.j
 import type { ComposeConfiguration } from './compose.js';
 
 const previewRegistry = 'ghcr.io/wmde/wikibase';
-const previewTagPattern = /^(?:pr-[1-9][0-9]*|branch-main|branch-release-wbs-[1-9][0-9]*)$/u;
+const previewTagPattern = /^(?:pr-[1-9][0-9]*|branch-[A-Za-z0-9._-]{1,121})$/u;
 
 export function savePreviewSelection( root: string, tag: string ): void {
 	if ( !previewTagPattern.test( tag ) ) {
