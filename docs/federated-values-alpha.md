@@ -16,7 +16,7 @@ The alpha identifies WBS version `8.1.0-fv.3` and Wikibase image version `8.3.0-
 Follow the [installation requirements](./install/installer.md#before-you-start--what-you-need), allowing at least 20 GB of free disk space for this alpha. Install it with:
 
 ```sh
-curl -fsSL https://wmde.github.io/wikibase-suite-install/pr-1008 | bash
+curl -fsSL https://wmde.github.io/wikibase-suite-install/branch/release--federated-values-alpha | bash
 ```
 
 This installs the Federated Values alpha and opens the Wikibase Suite installer. Follow the browser prompts to configure your instance.

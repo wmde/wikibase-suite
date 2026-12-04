@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv, promisify } from 'node:util';
-import { applyPreviewImages } from './preview-images.js';
+import { savePreviewSelection } from './preview-images.js';
 
 const execFileAsync = promisify( execFile );
 const STABLE_REF = /^wbs@(\d+)\.\d+\.\d+$/u;
@@ -93,7 +93,7 @@ export async function prepareRepository( options: {
 			}
 		}
 		if ( options.previewTag ) {
-			await applyPreviewImages( options.target, options.previewTag );
+			savePreviewSelection( options.target, options.previewTag );
 		}
 		const versionPath = join( options.target, '.wbs/version' );
 		const version = existsSync( versionPath ) ?

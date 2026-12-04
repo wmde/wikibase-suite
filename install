@@ -10,7 +10,7 @@ WBS_TOOLS_IMAGE_EXPLICIT=false
 if [[ -n "${WBS_TOOLS_IMAGE:-}" ]]; then
   WBS_TOOLS_IMAGE_EXPLICIT=true
 fi
-WBS_TOOLS_IMAGE="${WBS_TOOLS_IMAGE:-wikibase/wbs-tools:1.0.1}"
+WBS_TOOLS_IMAGE="${WBS_TOOLS_IMAGE:-wikibase/wbs-tools:1.1.0}"
 WBS_REPO_URL="${WBS_REPO_URL:-https://github.com/wmde/wikibase-suite.git}"
 WBS_DIR="${WBS_DIR:-$HOME/wikibase-suite}"
 WBS_DOCKER_DIR="${WBS_DOCKER_DIR:-$WBS_DIR}"
@@ -22,6 +22,26 @@ RUNTIME_ARGS=(--web "$@")
 BOOTSTRAP_PULLED_TOOLS=false
 WBS_DOCKER_BOOTSTRAPPED=false
 WBS_BOOTSTRAP_TERMINAL_AVAILABLE=false
+
+register_wbs_command() {
+  local bin_dir=/usr/local/bin
+  local link="$bin_dir/wbs"
+  local launcher="$WBS_DIR/wbs"
+
+  # Register the default root-owned Linux install as a system command.
+  if [[ "$EUID" == 0 && ":${PATH:-}:" == *":$bin_dir:"* && "$(uname -s)" == Linux &&
+    "$WBS_DIR" == ~root/wikibase-suite && -O "$WBS_DIR" && ! -L "$WBS_DIR" && -x "$launcher" ]]; then
+    if ! type -P wbs > /dev/null; then
+      ln -sT -- "$launcher" "$link" 2>/dev/null || true
+    fi
+    if [[ "$(type -P wbs)" == "$link" && "$(readlink "$link")" == "$launcher" ]]; then
+      printf 'Run "wbs status" to check Wikibase Suite from any directory.\n'
+      return
+    fi
+  fi
+
+  printf 'Run %q status to check Wikibase Suite.\n' "$launcher"
+}
 
 # The supported `curl ... | bash` invocation consumes stdin with the script,
 # while direct interactive execution already has a terminal there. Open the
@@ -110,6 +130,8 @@ if [[ "$WBS_TOOLS_IMAGE_EXPLICIT" != true ]]; then
   fi
 fi
 
+register_wbs_command
+
 WBS_STATE_DIR="$WBS_DIR/.wbs"
 WBS_LOG_PATH="$WBS_STATE_DIR/logs/wbs.log"
 INSTALLATION_LOG_PATH="$WBS_STATE_DIR/logs/installation.log"
@@ -129,6 +151,6 @@ if [[ "$WBS_BOOTSTRAP_TERMINAL_AVAILABLE" == true ]]; then
   # Hand all terminal streams to the delegated installer. Docker uses stdout to
   # size its container TTY, so leaving it attached to tee would collapse prompts
   # even though stdin is interactive. WBS Tools records its own output from here.
-  exec "$WBS_DIR/scripts/run-wbs-tools.sh" install "${RUNTIME_ARGS[@]}" <&4 >&4 2>&4
+  exec "$WBS_DIR/wbs" install "${RUNTIME_ARGS[@]}" <&4 >&4 2>&4
 fi
-exec "$WBS_DIR/scripts/run-wbs-tools.sh" install "${RUNTIME_ARGS[@]}"
+exec "$WBS_DIR/wbs" install "${RUNTIME_ARGS[@]}"

@@ -1,13 +1,22 @@
 import { existsSync, rmSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { up } from './compose.js';
+import { composeConfiguration, up, type SuiteOptions } from './compose.js';
 import { appendInstallationLog } from './installation-log.js';
 import { INSTALLATION_STATUS } from './installation-status.js';
+import { previewImageOverride, readPreviewTag } from './preview-images.js';
 
-export async function completeWebInstallation( options: {
-	localImages?: boolean;
-	build?: boolean;
-} ): Promise<void> {
+export async function installSuite( options: Pick<SuiteOptions, 'onStartingServices'> = {} ): Promise<void> {
+	let imageOverride = process.env.WBS_INSTALL_IMAGE_OVERRIDE;
+	if ( !imageOverride ) {
+		const tag = readPreviewTag();
+		if ( tag ) {
+			imageOverride = previewImageOverride( await composeConfiguration(), tag );
+		}
+	}
+	await up( { ...options, update: true, imageOverride } );
+}
+
+export async function completeWebInstallation(): Promise<void> {
 	const requestPath = process.env.LAUNCH_TRIGGER_PATH;
 	if ( !requestPath ) {
 		throw new Error( 'LAUNCH_TRIGGER_PATH is required by the installation worker.' );
@@ -19,11 +28,7 @@ export async function completeWebInstallation( options: {
 	appendInstallationLog( 'Configuration saved.', INSTALLATION_STATUS.configSaved );
 	appendInstallationLog( 'Updating Docker images...', INSTALLATION_STATUS.imagesPullStarted );
 	try {
-		await up( {
-			...( options.build ? { build: true } : {
-				update: true,
-				localImages: options.localImages
-			} ),
+		await installSuite( {
 				onStartingServices: () => appendInstallationLog(
 				'Starting Docker Compose services. Generally takes 2–6 minutes...',
 				INSTALLATION_STATUS.servicesWaiting

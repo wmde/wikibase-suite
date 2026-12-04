@@ -2,7 +2,9 @@ import { confirm, isCancel } from '@clack/prompts';
 import { Option, type Command } from 'commander';
 import process from 'node:process';
 import {
+	INSTALL_GUIDANCE,
 	configurationExists,
+	imageOverrideExists,
 	installedSuiteExists,
 	reset
 } from '../lib/compose.js';
@@ -18,9 +20,9 @@ type ResetOptions = {
 async function resetSuite( options: ResetOptions ): Promise<void> {
 	const installerRunning = await installerSessionIsRunning();
 	const environmentExists = configurationExists();
-	const suiteCanBeReset = await installedSuiteExists();
+	const suiteCanBeReset = await installedSuiteExists() || imageOverrideExists();
 	if ( !installerRunning && !environmentExists && !suiteCanBeReset ) {
-		console.log( 'There is nothing to reset.' );
+		console.log( INSTALL_GUIDANCE );
 		return;
 	}
 	let stopInstaller = options.force === true && installerRunning;
