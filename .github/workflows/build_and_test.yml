@@ -238,8 +238,7 @@ jobs:
       github.workflow == 'Build and Test' &&
       needs.tag-ci-images.outputs.preview_ready == 'true' &&
       (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' &&
-        (github.ref_name == 'main' || startsWith(github.ref_name, 'release/wbs-'))) ||
+       (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
        (github.event_name == 'pull_request' &&
         github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
@@ -247,20 +246,15 @@ jobs:
       - name: Dispatch trusted preview publisher
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
           BUILD_TAG: ${{ needs.setup.outputs.image_tag }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == pull_request ]]; then
-            target="pr-$PR_NUMBER"
-          else
-            target="branch:$SOURCE_BRANCH"
-          fi
           gh workflow run publish_installer.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f target="$target" -f commit="$SOURCE_COMMIT" -f build_tag="$BUILD_TAG"
+            -f target="branch:$SOURCE_BRANCH" -f commit="$SOURCE_COMMIT" -f build_tag="$BUILD_TAG" \
+            -f pr="$PR_NUMBER"
 
   test:
     name: test/${{ matrix.target }} (${{ matrix.architecture }})

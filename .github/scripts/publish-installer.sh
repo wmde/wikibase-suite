@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 
 set -euo pipefail
+
+# shellcheck source=preview-branch-tag.sh
+source "$(dirname "${BASH_SOURCE[0]}")/preview-branch-tag.sh"
 
 readonly INSTALLER_REPOSITORY="wmde/wikibase-suite-install"
 readonly PAGES_ROOT="https://wmde.github.io/wikibase-suite-install"
 readonly STATE_DIR="${RUNNER_TEMP:-/tmp}/wikibase-suite-installer"
 readonly PREVIEW_PAYLOAD_PATH="$STATE_DIR/preview-dispatch.json"
-readonly PR_CLEANUP_PAYLOAD_PATH="$STATE_DIR/pr-cleanup-dispatch.json"
+readonly BRANCH_CLEANUP_PAYLOAD_PATH="$STATE_DIR/branch-cleanup-dispatch.json"
 readonly RELEASE_PAYLOAD_PATH="$STATE_DIR/release-dispatch.json"
 
 validate_origin_repository() {
@@ -49,35 +53,38 @@ wait_for_publication() {
   exit 1
 }
 
-cleanup_pr() {
+cleanup_branch() {
   validate_origin_repository
-  [[ "${PR_NUMBER:-}" =~ ^[1-9][0-9]*$ ]] || {
-    echo "Invalid PR number." >&2
-    exit 1
-  }
+  git check-ref-format "refs/heads/$SOURCE_BRANCH"
 
   mkdir -p "$STATE_DIR"
   jq -n \
-    --arg event_type cleanup-pr-installation \
     --arg origin_repository "$ORIGIN_REPOSITORY" \
-    --arg source_repository "$ORIGIN_REPOSITORY" \
-    --argjson pr "$PR_NUMBER" \
+    --arg branch "$SOURCE_BRANCH" \
+    --arg image_tag "$(preview_branch_tag "$SOURCE_BRANCH")" \
     '{
-      event_type: $event_type,
+      event_type: "cleanup-branch-installation",
       client_payload: {
         schemaVersion: 1,
-        operation: "delete-pr",
+        operation: "delete-branch",
         originRepository: $origin_repository,
-        sourceRepository: $source_repository,
-        pr: $pr
+        sourceRepository: $origin_repository,
+        branch: $branch,
+        imageTag: $image_tag
       }
-    }' > "$PR_CLEANUP_PAYLOAD_PATH"
-  dispatch_payload "$PR_CLEANUP_PAYLOAD_PATH"
+    }' > "$BRANCH_CLEANUP_PAYLOAD_PATH"
+  dispatch_payload "$BRANCH_CLEANUP_PAYLOAD_PATH"
 }
 
 # CI invokes this after moving the aliases for each successful image.
 prepare_preview() {
   validate_origin_repository
+  if [[ "${PREVIEW_TARGET:-}" != branch:* ]]; then
+    echo "Expected a branch preview target." >&2
+    exit 1
+  fi
+  local branch="${PREVIEW_TARGET#branch:}"
+  git check-ref-format "refs/heads/$branch"
   [[ "${SOURCE_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || {
     echo "Invalid preview source commit." >&2
     exit 1
@@ -90,9 +97,11 @@ prepare_preview() {
   local build_attempt="${BASH_REMATCH[2]}"
   local build_run
   build_run="$(gh api "repos/$ORIGIN_REPOSITORY/actions/runs/$build_run_id")"
-  if [[ "$(jq -r '.name' <<< "$build_run")" != 'Build and Test' ||
-        "$(jq -r '.head_sha' <<< "$build_run")" != "$SOURCE_COMMIT" ]]; then
-    echo "The CI image tag does not belong to the requested source commit." >&2
+  if ! jq -e --arg branch "$branch" --arg commit "$SOURCE_COMMIT" --arg repo "$ORIGIN_REPOSITORY" \
+      '.name == "Build and Test" and .head_branch == $branch and .head_sha == $commit and
+        .head_repository.full_name == $repo and (.event | IN("push", "workflow_dispatch", "pull_request"))' \
+      <<< "$build_run" >/dev/null; then
+    echo "The CI run does not belong to the requested branch and commit." >&2
     exit 1
   fi
   if ! gh api "repos/$ORIGIN_REPOSITORY/actions/runs/$build_run_id/attempts/$build_attempt/jobs" \
@@ -101,76 +110,71 @@ prepare_preview() {
     echo "The CI run has no published preview aliases." >&2
     exit 1
   fi
-  local source_ref pr_number='' branch=''
-  if [[ "${PREVIEW_TARGET:-}" =~ ^pr-([1-9][0-9]*)$ ]]; then
-    pr_number="${BASH_REMATCH[1]}"
-    local pull_request
-    pull_request="$(gh api "repos/$ORIGIN_REPOSITORY/pulls/$pr_number")"
-    [[ "$(jq -r '.state' <<< "$pull_request")" == open ]] || { echo "PR $pr_number is closed." >&2; exit 1; }
-    [[ "$(jq -r '.head.repo.full_name' <<< "$pull_request")" == "$ORIGIN_REPOSITORY" ]] || {
-      echo "Preview publication supports same-repository PRs only." >&2
-      exit 1
-    }
-    source_ref="$(jq -r '.head.ref' <<< "$pull_request")"
-    git check-ref-format --branch "$source_ref" >/dev/null
-    if ! jq -e --argjson pr "$pr_number" \
-      '.event == "pull_request" and any(.pull_requests[]; .number == $pr)' \
-      <<< "$build_run" >/dev/null; then
-      echo "The CI build does not belong to PR $pr_number." >&2
-      exit 1
-    fi
-  elif [[ "${PREVIEW_TARGET:-}" =~ ^branch:(main|release/wbs-[1-9][0-9]*)$ ]]; then
-    branch="${BASH_REMATCH[1]}"
-    source_ref="$branch"
-    if ! jq -e --arg branch "$branch" \
-      '(.event == "push" or .event == "workflow_dispatch") and .head_branch == $branch' \
-      <<< "$build_run" >/dev/null; then
-      echo "The CI build does not belong to branch $branch." >&2
-      exit 1
-    fi
-  else
-    echo "Expected pr-N or branch:main or branch:release/wbs-N." >&2
-    exit 1
-  fi
   mkdir -p "$STATE_DIR"
+  local image_tag
+  image_tag="$(preview_branch_tag "$branch")"
   jq -n \
     --arg origin_repository "$ORIGIN_REPOSITORY" \
-    --arg source_ref "$source_ref" \
     --arg branch "$branch" \
-    --argjson pr "${pr_number:-0}" \
+    --arg image_tag "$image_tag" \
     --arg commit "$SOURCE_COMMIT" \
-    '{event_type: "publish-preview-checkpoint", client_payload: ({
+    '{event_type: "publish-preview-checkpoint", client_payload: {
       schemaVersion: 1, operation: "preview-checkpoint", originRepository: $origin_repository,
-      sourceRepository: $origin_repository, sourceRef: $source_ref,
-      commit: $commit
-    } + (if $pr > 0 then {pr: $pr} else {branch: $branch} end))}' \
+      sourceRepository: $origin_repository, branch: $branch, imageTag: $image_tag, commit: $commit
+    }}' \
     > "$PREVIEW_PAYLOAD_PATH"
 }
 
 dispatch_preview() {
   dispatch_payload "$PREVIEW_PAYLOAD_PATH"
-  local commit alias pr branch
+  local commit image_tag
   commit="$(jq -r '.client_payload.commit' "$PREVIEW_PAYLOAD_PATH")"
-  pr="$(jq -r '.client_payload.pr // empty' "$PREVIEW_PAYLOAD_PATH")"
-  if [[ -n "$pr" ]]; then
-    alias="pr-$pr"
-  else
-    branch="$(jq -r '.client_payload.branch' "$PREVIEW_PAYLOAD_PATH")"
-    alias="branch-${branch//\//-}"
+  image_tag="$(jq -r '.client_payload.imageTag' "$PREVIEW_PAYLOAD_PATH")"
+  local installer_url="$PAGES_ROOT/branch/${image_tag#branch-}"
+  local page_url="${installer_url}.html"
+  wait_for_publication "$installer_url" "export WBS_REF='$commit'" "preview installer"
+  wait_for_publication "$page_url" "/commit/$commit" "preview page"
+  printf 'page_url=%s\n' "$page_url" >> "$GITHUB_OUTPUT"
+}
+
+link_preview_to_pr() {
+  [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || return 0
+  local environment="Installer preview (PR #$PR_NUMBER)"
+  local deployments="repos/$GITHUB_REPOSITORY/deployments"
+  local deployment_id
+  # GitHub hides the link when the deployment is for an older PR commit.
+  deployment_id="$(gh api "$deployments" --method GET -f environment="$environment" \
+    -f sha="$SOURCE_COMMIT" -F per_page=1 --jq '.[0].id // empty')"
+  if [[ -n "$deployment_id" ]]; then
+    local state
+    state="$(gh api "$deployments/$deployment_id/statuses" --method GET \
+      -F per_page=1 --jq '.[0].state // empty')"
+    if [[ "$state" == success ]]; then return 0; fi
   fi
-  wait_for_publication "$PAGES_ROOT/$alias" "export WBS_REF='$commit'" "preview checkpoint"
+
+  local pr_head expected_head
+  pr_head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+    --jq 'select(.state == "open") | [.head.repo.full_name, .head.ref, .head.sha] | @tsv')"
+  expected_head="$(printf '%s\t%s\t%s' "$GITHUB_REPOSITORY" "${PREVIEW_TARGET#branch:}" "$SOURCE_COMMIT")"
+  if [[ "$pr_head" != "$expected_head" ]]; then return 0; fi
+  if [[ -z "$deployment_id" ]]; then
+    deployment_id="$(gh api "$deployments" --method POST -f ref="$SOURCE_COMMIT" \
+      -f environment="$environment" -F auto_merge=false -F 'required_contexts[]' --jq '.id')"
+  fi
+  gh api "$deployments/$deployment_id/statuses" --method POST --silent \
+    -f state=success -f description='Preview installer available' -f environment_url="$PREVIEW_PAGE" \
+    -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 }
 
 publish_release() {
   validate_origin_repository
 
-  # shellcheck disable=SC1091
-  source .wbs/version
-  [[ "${WBS_VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-    echo "Invalid WBS_VERSION in .wbs/version." >&2
+  local release_ref="${RELEASE_REF:-}"
+  [[ "$release_ref" =~ ^wbs@([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
+    echo "Expected a WBS release tag: $release_ref." >&2
     exit 1
   }
-  local release_ref="wbs@$WBS_VERSION"
+  local version="${BASH_REMATCH[1]}"
   git rev-parse --verify --quiet "refs/tags/$release_ref" >/dev/null || {
     echo "Release tag $release_ref was not created." >&2
     exit 1
@@ -181,7 +185,7 @@ publish_release() {
     --arg event_type publish-release \
     --arg origin_repository "$ORIGIN_REPOSITORY" \
     --arg source_repository "$ORIGIN_REPOSITORY" \
-    --arg version "$WBS_VERSION" \
+    --arg version "$version" \
     '{
       event_type: $event_type,
       client_payload: {
@@ -194,21 +198,18 @@ publish_release() {
 
   dispatch_payload "$RELEASE_PAYLOAD_PATH"
   local expected="export WBS_REF='$release_ref'"
-  wait_for_publication "$PAGES_ROOT/$WBS_VERSION" "$expected" \
-    "Wikibase Suite $WBS_VERSION installer"
-  wait_for_publication "$PAGES_ROOT/latest" "$expected" \
-    "latest release installer"
-  wait_for_publication "$PAGES_ROOT/" "$expected" \
-    "canonical release installer"
+  wait_for_publication "$PAGES_ROOT/$version" "$expected" \
+    "Wikibase Suite $version installer"
 }
 
 case "${1:-}" in
   prepare-preview) prepare_preview ;;
   dispatch-preview) dispatch_preview ;;
-  cleanup-pr) cleanup_pr ;;
+  link-preview-to-pr) link_preview_to_pr ;;
+  cleanup-branch) cleanup_branch ;;
   publish-release) publish_release ;;
   *)
-    echo "Usage: $0 {prepare-preview|dispatch-preview|cleanup-pr|publish-release}" >&2
+    echo "Usage: $0 {prepare-preview|dispatch-preview|link-preview-to-pr|cleanup-branch|publish-release}" >&2
     exit 2
     ;;
 esac

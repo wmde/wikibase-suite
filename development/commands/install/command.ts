@@ -23,7 +23,7 @@ export function registerInstallCommand( program: Command, context: RepositoryCon
 			const override = composeOverride( services, 'wikibase', 'latest', { pullPolicy: 'never' } );
 			await buildImages( [ ...images ], [], context );
 
-			await new ProcessCommandRunner().run( join( context.repositoryRoot, 'scripts/run-wbs-tools.sh' ), args, {
+			await new ProcessCommandRunner().run( join( context.repositoryRoot, 'wbs' ), args, {
 				cwd: root,
 				output: 'inherit',
 				env: {
