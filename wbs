@@ -67,7 +67,40 @@ ensure_wbs_tools_image() {
   fi
 }
 
-run_wbs_tools_command() {
+add_wbs_to_path() {
+  local bin_dir=/usr/local/bin
+  local launcher="$WBS_DIR/wbs"
+  local command_path
+  local added=false
+  command_path="$(type -P wbs || true)"
+
+  # Register the default root-owned Linux install as a system command.
+  if [[ -z "$command_path" && "$EUID" == 0 && ":${PATH:-}:" == *":$bin_dir:"* && "$(uname -s)" == Linux &&
+    "$WBS_DIR" == ~root/wikibase-suite && -O "$WBS_DIR" && ! -L "$WBS_DIR" && -x "$launcher" ]]; then
+    if run_args ln -sT -- "$launcher" "$bin_dir/wbs"; then
+      added=true
+    fi
+    command_path="$(type -P wbs || true)"
+  fi
+
+  if [[ "$command_path" -ef "$launcher" ]]; then
+    if [[ "$added" == true ]]; then
+      status "You can now type wbs from any directory on this server." "wbs_path_registered" >&2
+    fi
+    return
+  fi
+
+  local hint_file="$WBS_STATE_DIR/path-hint-shown"
+  if [[ "$INTERACTIVE" == true && ! -e "$hint_file" ]] &&
+    mkdir -p "$WBS_STATE_DIR" 2>/dev/null &&
+    (set -o noclobber; : > "$hint_file") 2>/dev/null; then
+    local quoted_launcher
+    printf -v quoted_launcher '%q' "$launcher"
+    status "Run $quoted_launcher, or run ./wbs from the Wikibase Suite directory." "wbs_path_unavailable" >&2
+  fi
+}
+
+run_wbs_tools() {
   local tty_flags=()
   if [[ -t 0 && -t 1 ]]; then
     tty_flags=(-it)
@@ -142,7 +175,8 @@ main() {
     esac
   fi
   ensure_wbs_tools_image " For a source checkout, run wbs-dev install to build and install locally."
-  run_wbs_tools_command "$@"
+  add_wbs_to_path
+  run_wbs_tools "$@"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
