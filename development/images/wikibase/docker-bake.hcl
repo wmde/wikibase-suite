@@ -8,7 +8,7 @@ variable "IMAGE_NAME" {
 }
 
 variable "IMAGE_VERSION" {
-  default = "8.3.0"
+  default = "9.0.0"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", IMAGE_VERSION))
@@ -34,10 +34,10 @@ variable "MEDIAWIKI" {
   default = {
     # To select a new MediaWiki release line, change only this ref, then run wbs-dev update wikibase.
     # The updater reads the version from that branch's source and pins its commit.
-    ref           = "refs/heads/REL1_46"
+    ref           = "refs/heads/REL1_47"
     repo          = "https://github.com/wikimedia/mediawiki.git"
-    commit        = "5b13bf6feef30a6876a5dfcd4219e569142b4088"
-    version       = "1.46.2"
+    commit        = "23d725babe1188cc6149e9893ebb0a4dd7bf5804"
+    version       = "1.47.0"
     release_notes = "https://phabricator.wikimedia.org/source/mediawiki/browse/{branch}/RELEASE-NOTES-{line}"
   }
 }
@@ -60,7 +60,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.37-apache-bookworm"
+    tag    = "8.5.13-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }
