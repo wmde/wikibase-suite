@@ -4,9 +4,9 @@
     {
       "name": "Wikibase",
       "source": {
-        "repo": "https://github.com/wikimedia/mediawiki-extensions-Wikibase.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "f4439bff9baebaa027a7b37be2bcaa8019b8f861"
+        "repo": "https://gerrit.wikimedia.org/r/mediawiki/extensions/Wikibase",
+        "ref": "refs/heads/REL1_45",
+        "commit": "3817e3b9ed0d8b3cab11344f2122f23973d6e701"
       }
     },
     {
@@ -21,8 +21,8 @@
       "name": "EntitySchema",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-EntitySchema.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "8744b3ce1421b69d442e5f28255c90fe431a81cc"
+        "ref": "refs/heads/REL1_45",
+        "commit": "f38e5900addb895d6270b5356b7b96f124468f3c"
       }
     },
     {
@@ -37,8 +37,8 @@
       "name": "WikibaseManifest",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-WikibaseManifest.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "2b51fbf491251f1dc8cccaa926e2c391729b51a9"
+        "ref": "refs/heads/REL1_45",
+        "commit": "b7618009a074262d400413ddb24e2c5469c98069"
       }
     },
     {
@@ -53,56 +53,56 @@
       "name": "Babel",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-Babel.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "230f87efdb1c25e47a7957510b576a25b3c9e740"
+        "ref": "refs/heads/REL1_45",
+        "commit": "300291a4cfe39ae185905229c8dbc7a84f3049da"
       }
     },
     {
       "name": "cldr",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-cldr.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "db24690ec0c55a85a7b056392faaf2e2e3b88d04"
+        "ref": "refs/heads/REL1_45",
+        "commit": "d6ab978b463903be428535a2b58466bacca03dcb"
       }
     },
     {
       "name": "UniversalLanguageSelector",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-UniversalLanguageSelector.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "ddc5f9e10c4657cbe4f5eae2b4d401a634561e48"
+        "ref": "refs/heads/REL1_45",
+        "commit": "ae28d881f3343b5820b068aa82dd4b2189384ddc"
       }
     },
     {
       "name": "Elastica",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-Elastica.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "95f908d2f9f80939d4e0546023405305b436379b"
+        "ref": "refs/heads/REL1_45",
+        "commit": "c48ca75be135a5f945618b5faae3fd3cf45fd1c0"
       }
     },
     {
       "name": "CirrusSearch",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-CirrusSearch.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "69e99251173745d119b8cb1cef7f761a02bdbd77"
+        "ref": "refs/heads/REL1_45",
+        "commit": "87356737bf5bda20eea227170825d5ffce970f48"
       }
     },
     {
       "name": "WikibaseCirrusSearch",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "c0e9eec7ebce110077fb7e492095b4ee85e58f8b"
+        "ref": "refs/heads/REL1_45",
+        "commit": "56a52e76897f885e3a823bc2a7db2290db729ce9"
       }
     },
     {
       "name": "OAuth",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-OAuth.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "c92da9c9b5cf51aacab5e58a9e6a07d034664955",
+        "ref": "refs/heads/REL1_45",
+        "commit": "1830489c3cb96bbeb41f77ae79c0db06f35f5c19",
         "patches": [
           "mediawiki-extensions-OAuth-same-domain.patch"
         ]
@@ -112,16 +112,16 @@
       "name": "PluggableAuth",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-PluggableAuth.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "1224083a4ecb8f12b9198921f6dc5a09acaa494c"
+        "ref": "refs/heads/REL1_45",
+        "commit": "a4f29ad82ef08112b6b3be64a22646f07f3f77b4"
       }
     },
     {
       "name": "WSOAuth",
       "source": {
         "repo": "https://github.com/wikimedia/mediawiki-extensions-WSOAuth.git",
-        "ref": "refs/heads/REL1_46",
-        "commit": "63da4d1e21cec7d9af97e3a0b38717525b9fd3d3"
+        "ref": "refs/heads/REL1_45",
+        "commit": "0446006745db1fc8665587c5304f2d890e8c0fed"
       }
     },
     {
