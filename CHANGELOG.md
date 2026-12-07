@@ -1,13 +1,15 @@
-# Unreleased
+# 9.0.0 (2026-11-30)
 
 ## Changes
 
+- fix(wbs): move PATH setup into the launcher
+- feat(installer): put wbs on PATH for new installs
+- feat(wbs): promote wbs to the repo root
+- feat(wbs-dev): install from source builds
+- feat(ci): install previews from moving image tags
 - fix(wikibase): run database updates on web startup
-- feat(wbs): route public hostnames through Traefik on the Compose network. Public URLs and TLS routing remain unchanged.
-
-## Dependency updates
-
-- WBS Tools image from wikibase/wbs-tools:1.0.1 to wikibase/wbs-tools:1.1.0.
+- feat(wbs): route public hostnames through Traefik internally
+- fix(wikibase): migrate legacy pre-WBS 8 configurations (T440701)
 
 # 8.0.1 (2026-09-03)
 
