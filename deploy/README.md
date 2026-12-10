@@ -1,7 +1,7 @@
 # Wikibase Suite
 
 > [!WARNING]
-> This build contains alpha support for Federated Items, allowing Wikidata items to be used as values in this Wikibase instance. The feature is not stable yet, its API representation is still being developed, and Query Service integration is under active investigation.
+> This feature is not stable yet. We are actively collecting feedback and plan to add more functionality throughout the year. See the [Federated Items alpha guide](./federated-items-alpha.md).
 
 Wikibase Suite (WBS) helps you run your own [Wikibase](https://wikiba.se) on a server.
 
@@ -20,6 +20,7 @@ WBS is a supported and tested Docker Compose configuration that facilitates depl
 ### Index
 - [Installation](#installation)
 - [Upgrading](./docs/updating.md)
+- [Federated Items alpha](./federated-items-alpha.md)
 - [Uninstalling](./docs/uninstalling.md)
 - [Glossary](./docs/glossary.md)
 - [Troubleshooting](./docs/troubleshooting.md)
@@ -102,9 +103,13 @@ Edit `.env` and set the values below.
 | `DB_USER` | `sqluser` | The MariaDB user created for MediaWiki. The default value can be used for a new install. |
 | `DB_PASS` | `change-this-password` | The MariaDB password for `DB_USER`. Set this to something other than the default value before first start. |
 | `METADATA_CALLBACK` | `true` | Set to `true` to opt into the WBS metadata callback, or `false` to opt out. Unlike the other `.env` values, this value may be changed after initial setup; restart the services for the change to take effect. |
+| `WIKIMEDIA_OAUTH_CONSUMER_KEY` | None | Client key for a Meta-Wiki OAuth 1.0a consumer registered with the callback URL `https://<WIKIBASE_PUBLIC_HOST>/w/index.php?title=Special:PluggableAuthLogin`. Wikimedia login is enabled when both this and the secret are set. |
+| `WIKIMEDIA_OAUTH_CONSUMER_SECRET` | None | Secret for that consumer. Keep it outside version control. |
 
 > [!WARNING]
-> With the exception of `METADATA_CALLBACK`, `.env` values are setup values. If you need to change them after first start, you also need to reset WBS (see [Resetting an instance](./docs/resetting.md)).
+> With the exception of `METADATA_CALLBACK` and the two `WIKIMEDIA_OAUTH_*` values, `.env` values are setup values. If you need to change them after first start, you also need to reset WBS (see [Resetting an instance](./docs/resetting.md)).
+
+The Wikimedia OAuth values can be added after initial setup. Run `docker compose up -d` after adding them to `.env` to recreate the Wikibase services and show the login option.
 
 ---
 

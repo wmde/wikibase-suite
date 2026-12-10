@@ -24,3 +24,8 @@ $wgGroupPermissions['*']['createpage'] = false;
 $wgGroupPermissions['*']['createtalk'] = false;
 $wgGroupPermissions['*']['writeapi'] = false;
 $wgGroupPermissions['*']['createaccount'] = false;
+
+$wgGroupPermissions['*']['autocreateaccount'] = true;
+
+$wgPluggableAuth_EnableLocalLogin = false;
+$wgPluggableAuth_EnableAutoLogin = false;

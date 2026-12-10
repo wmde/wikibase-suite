@@ -1,3 +1,15 @@
+# 7.1.1-fv.2-wikimedia-login (unreleased)
+
+- Adds optional Wikimedia OAuth login to the Federated Values alpha image. Supplying a Meta-Wiki consumer key and secret enables the login option; local login remains available.
+
+# 7.1.1-fv.2 (unreleased)
+
+- Builds the Federated Values alpha on the Wikibase Suite 7.1.1 security update.
+
+# 7.1.1 (2026-11-02)
+
+- Updates the PHP runtime base image from 8.3.23 to 8.3.36, which fixes the critical vulnerabilities CVE-2026-109618 and CVE-2026-109619 ([PHP security advisory](https://www.php.net/archive/2026.php#2026-10-21-5)).
+
 # 7.1.0 (2026-07-14)
 
 - Adds WikibaseInWikitext so administrators can write local query service examples with `<sparql>` tags.
@@ -60,6 +72,13 @@ Analysis revealed breaking changes expected for a MediaWiki major-version upgrad
 
 - ⚠️  move callback to wikibase image
 - ⚠️  bump mediawiki to 1.44.0
+
+## 4.1.2 (2026-07-22)
+
+
+### 🩹 Fixes
+
+- Update MediaWiki to 1.43.9 and refresh WMF-maintained extensions on REL1_43
 
 ## 4.1.1 (2025-07-17)
 
