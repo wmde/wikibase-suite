@@ -215,17 +215,10 @@ RUN WBS_DOMAIN=maint php /var/www/html/maintenance/run.php rebuildLocalisationCa
 # and Composer versions, patches, and entrypoint shims.
 FROM mediawiki-runtime AS wikibase-cloud-143
 
-ARG CLOUD_SOURCE_COMMIT
 WORKDIR /var/www/html
 COPY runtime/etc/apache2/conf-available/mediawiki.conf /etc/apache2/conf-available/mediawiki.conf
-RUN install -d -o www-data -g www-data w; \
-    curl --fail --silent --show-error --retry 3 --location \
-        "https://codeload.github.com/wbstack/mediawiki/tar.gz/${CLOUD_SOURCE_COMMIT}" \
-        --output /tmp/wbstack-mediawiki.tar.gz; \
-    tar -xf /tmp/wbstack-mediawiki.tar.gz --wildcards --strip-components=2 -C w '*/dist/*'; \
-    rm /tmp/wbstack-mediawiki.tar.gz; \
-    chown -R www-data:www-data w; \
-    a2enmod rewrite; \
+COPY --from=cloud-143-dist --chown=www-data:www-data / /var/www/html/w/
+RUN a2enmod rewrite; \
     a2enconf mediawiki; \
     docker-php-ext-install pcntl; \
     printf '%s\n' \
