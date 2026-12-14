@@ -8,7 +8,7 @@
         "ref": "refs/heads/REL1_43",
         "commit": "4577d292df834d654814dbe9c42d5e1968235836",
         "patches": [
-          "cloud-143/Wikibase-1120952-1.patch"
+          "cloud/Wikibase-1120952-1.patch"
         ]
       }
     },
@@ -99,8 +99,8 @@
         "ref": "refs/heads/REL1_43",
         "commit": "7cdc3ef7cef90f0a8437a00006dacc49b231dceb",
         "patches": [
-          "cloud-143/WikibaseCirrusSearch-1120939-2.patch",
-          "cloud-143/WikibaseCirrusSearch-1120941-1.patch"
+          "cloud/WikibaseCirrusSearch-1120939-2.patch",
+          "cloud/WikibaseCirrusSearch-1120941-1.patch"
         ]
       }
     },
@@ -111,7 +111,7 @@
         "ref": "refs/heads/REL1_43",
         "commit": "9045a6bb77b3172d01fd39b1f6e367ce0f43a558",
         "patches": [
-          "cloud-143/OAuth-1197610-2.patch"
+          "cloud/OAuth-1197610-2.patch"
         ]
       }
     },
@@ -282,7 +282,7 @@
         "ref": "refs/heads/REL1_43",
         "commit": "97255553b1aba78c32c187570f8c134ca3101c24",
         "patches": [
-          "cloud-143/WikibaseLexeme-1305583-3.patch"
+          "cloud/WikibaseLexeme-1305583-3.patch"
         ]
       }
     },
@@ -293,7 +293,7 @@
         "ref": "refs/heads/REL1_43",
         "commit": "2d34256ea88454057f6e12e999852ea77c05c717",
         "patches": [
-          "cloud-143/WikibaseLexemeCirrusSearch-1120949-1.patch"
+          "cloud/WikibaseLexemeCirrusSearch-1120949-1.patch"
         ]
       }
     },
@@ -408,7 +408,7 @@
         "ref": "refs/heads/REL1_43",
         "commit": "f41743a9815c96cde81c7beebf3f21e7e64a1b49",
         "patches": [
-          "cloud-143/Echo-1093496-1.patch"
+          "cloud/Echo-1093496-1.patch"
         ]
       }
     },

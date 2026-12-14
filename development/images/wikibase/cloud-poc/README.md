@@ -8,7 +8,7 @@ target packages the result under `/var/www/html/w`, where the existing
 
 The [Cloud release behind `sha-a3ce3a6`](https://github.com/wbstack/mediawiki/tree/a3ce3a6a154e1733abf40be6b55452605e3de9c6)
 supplied the initial MediaWiki, extension, and skin commits and the patches in
-`build/patches/cloud-143/`. The upstream Wikibase and VisualEditor Git commits
+`build/patches/cloud/`. The upstream Wikibase and VisualEditor Git commits
 come from the revision metadata in Cloud's respective source archives.
 Suite-only dependencies have separate 1.43-compatible pins in the same registry.
 Composer resolves the merged package requirements during the Suite build.

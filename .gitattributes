@@ -1,3 +1,3 @@
 build/wdqs-frontend/*.patch whitespace=-space-before-tab
-development/images/wikibase/build/patches/cloud-143/*.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof
+development/images/wikibase/build/patches/cloud/*.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof
 development/images/wikibase/runtime/var/www/html/extensions/WikibaseOntologyPresets/ontologies/ontology-presets.ttl whitespace=-blank-at-eof
