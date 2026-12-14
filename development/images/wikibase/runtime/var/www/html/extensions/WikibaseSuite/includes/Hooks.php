@@ -8,10 +8,10 @@ use MediaWiki\Extension\WikibaseOntologyPresets\OntologyPresetsService;
 use MediaWiki\Extension\WikibaseSuite\Utils;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\WebRequest;
-use MediaWiki\Skin\Skin;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use Skin;
 
 class Hooks {
 
