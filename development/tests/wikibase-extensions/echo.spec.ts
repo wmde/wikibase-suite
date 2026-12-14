@@ -7,7 +7,10 @@ const createUser = async (
 	email: string
 ): Promise<void> => {
 	await testEnv.runDockerComposeCmd(
-		`exec -T wikibase php /var/www/html/maintenance/run.php createAndPromote --force "${ username }" "${ password }" --email "${ email }"`
+		`exec -T wikibase php /var/www/html/maintenance/run.php createAndPromote --force "${ username }" "${ password }"`
+	);
+	await testEnv.runDockerComposeCmd(
+		`exec -T wikibase php /var/www/html/maintenance/run.php resetUserEmail --no-reset-password "${ username }" "${ email }"`
 	);
 };
 

@@ -9,7 +9,7 @@ const defaultExtensions: Record<string, string[]> = {
 		'WikibaseManifest'
 	],
 	other: [
-		'cldr',
+		'CLDR',
 		'DiscussionTools',
 		'OAuth',
 		'UniversalLanguageSelector'
