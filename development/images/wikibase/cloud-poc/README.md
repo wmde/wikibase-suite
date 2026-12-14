@@ -23,13 +23,14 @@ Before starting it, map both test hosts to localhost:
 127.0.0.1 cloud1.wikibase.test cloud2.wikibase.test
 ```
 
-Build the local Cloud image with either Docker Bake directly:
+Build the local Cloud image from the Wikibase image directory:
 
 ```
-docker buildx bake -f development/images/wikibase/docker-bake.hcl --load wikibase-cloud
+(cd development/images/wikibase && docker buildx bake --load wikibase-cloud)
 ```
 
-or the WBS development command, which achieves the same:
+The WBS development command also accepts the Cloud target and builds it
+alongside the default Suite target:
 
 ```
 wbs-dev build wikibase --load wikibase-cloud
