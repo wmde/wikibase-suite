@@ -2,7 +2,7 @@
 
 This extension packages Wikibase Cloud's private MediaWiki control-plane APIs for MediaWiki 1.46. It handles wiki initialization, OAuth consumer management, search setup and indexing, site statistics, and tenant schema updates. Suite does not enable it.
 
-See [`WBStackConfig`](../WBStackConfig/README.md) for tenant configuration and [ADR 25](../../../../../../../../docs/adr/0025-shared-wikibase-application-image.md) for the shared-image proposal and prototype validation.
+See [`WBStackConfig`](../WBStackConfig/README.md) for tenant configuration and [ADR 26](../../../../../../../../docs/adr/0026-shared-wikibase-application-image.md) for the shared-image proposal and prototype validation.
 
 ## Runtime boundary
 

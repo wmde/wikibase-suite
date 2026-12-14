@@ -1,62 +1,85 @@
 # Release guide
 
-Prepare each release in a pull request containing the implementation, versions, and changelogs. Publish only after that pull request is reviewed and merged into `main`.
+Release WBS and its images through **Create a Release** in GitHub Actions. Prepare the changes on `main`, then run the workflow from the appropriate `release/wbs-X` branch.
 
-WBS and each image are versioned independently according to the [WBS version policy](../../docs/reference/versions.md) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+WBS and each image have independent versions. See the [WBS version policy](../../docs/reference/versions.md) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The primary release-preparation workflow is the `wbs-dev update` interview. It gathers supported upstream updates, proposes versions, and drafts changelogs for the products being released.
+## Make a release
 
-## Prepare a release
+Use these steps to prepare completed features or fixes for release and to check for upstream dependency updates. Dependency updates can ship on their own or alongside other changes. Work on the feature branch or a release preparation branch based on `main`.
 
-1. Complete and commit the intended product changes according to the [versioning and commit policy](./versioning-and-commits.md).
-
-2. Run the update interview for the projects being released, or for all projects:
-
-   ```bash
-   wbs-dev update <project...>
-   wbs-dev update all
-   ```
-
-   The command presents supported upstream update candidates and the information needed to assess them. It then proposes semantic versions and generates changelog drafts. Review the relevant image updating guides as you make those decisions and inspect the resulting changes:
+1. **Run `wbs-dev update`.** Choose which packages to update when prompted. Once you review and approve the proposals, the tool writes the changes locally and leaves them uncommitted. The following guides explain what each updater does and provide addiontal guidance for deciding which updates to apply:
 
    - [Wikibase (`wikibase`)](../images/wikibase/UPDATING.md)
    - [Query Service (`wdqs`)](../images/wdqs/UPDATING.md)
    - [Query Service frontend (`wdqs-frontend`)](../images/wdqs-frontend/UPDATING.md)
    - [QuickStatements (`quickstatements`)](../images/quickstatements/UPDATING.md)
    - [OpenSearch (`opensearch`)](../images/opensearch/UPDATING.md)
-   - [WBS tools (`wbs-tools`)](../images/wbs-tools/UPDATING.md)
+   - [WBS Tools (`wbs-tools`)](../images/wbs-tools/UPDATING.md)
 
-   The generated changes are local and unstaged: the command does not commit, tag, or push. Review them with `git diff`, including upstream comparisons, compatibility implications, version proposals, and changelog wording.
+2. **Review and push.** Review the uncommitted changes, edit the changelogs as needed, then commit and push.
+3. **Test and merge.** Check the PR's CI results or run the relevant suites locally with `./development/wbs-dev test`. Merge into `main` after review and required CI checks pass.
 
-   WBS release identity and its exact WBS Tools image are recorded in the checked-in `.wbs/version` manifest. Preparing WBS Tools asks whether the current WBS release should adopt the proposed image; accepting also prepares the corresponding WBS patch, while declining keeps the products independent.
+4. **Promote to the release branch.** Review the commits going into the release. This example uses `release/wbs-8`.
 
-3. Make any compatibility or documentation changes identified during review, then build and test the projects in scope. Use `wbs-dev test -h` and `wbs-dev build -h` to select appropriate targets.
+   ```bash
+   git fetch origin
+   git log --oneline origin/release/wbs-8..origin/main
+   ```
 
-   Each image's `docker-bake.hcl` is its authoritative build and release manifest. From an image directory, `docker buildx bake` performs a native local build and loads it into Docker; use `docker buildx bake --print` to inspect the fully evaluated definition. `wbs-dev build` composes shared cache, builder, publication, and optional `--platform` policy around the same manifest.
+   Once the changes are ready to ship, fast-forward the release branch.
 
-4. Commit the release changes. If additional product commits changed the release contents, rerun `wbs-dev update` so that its version and changelog proposals include them, then review and commit the refreshed metadata.
+   ```bash
+   git push origin origin/main:release/wbs-8
+   ```
 
-5. Merge the pull request into `main` after review and CI pass.
+   For an earlier release commit, use its SHA in place of `origin/main`. If you use a promotion PR, target the release branch from the reviewed commit and use a merge commit. For selected changes, use a backport PR.
+5. **Open the workflow.** In GitHub Actions, open [Create a Release](https://github.com/wmde/wikibase-suite/actions/workflows/create_release.yml) and choose **Run workflow**.
+6. **Select the branch and targets.** Choose the `release/wbs-X` branch you just prepared. Enter space-separated image names such as `wikibase quickstatements`, `wbs` for the Suite, or `all` for every project.
+7. **Publish.** Press Run and CI then builds and tests the images, publishes the tested builds, then pushes the release tags.
+8. **Verify the release.** Check that the run succeeded and the expected tags exist. A `wbs@…` tag starts a separate **Publish Installer** run. For a WBS release, check that run and the versioned installer URL.
 
-The update command can be rerun safely while preparing the release. It reconstructs each draft from the latest published tag, replaces the generated `Changes` and `Dependency updates` sections, and preserves prose outside those sections. Keep manually maintained release commentary under a separate heading.
+## Release reference
 
-## Publish a release
+### Updater details
 
-Run **Create a WBS Release** in GitHub Actions:
+- **Changelog drafts.** The updater presents supported upstream candidates, proposes semantic versions, and drafts changelogs. Each rerun rebuilds the draft from the latest published tag and replaces the generated `Changes` and `Dependency updates` sections. Keep manually maintained commentary under a separate heading.
+- **MediaWiki release lines.** To move Wikibase to a new MediaWiki release line, change only `MEDIAWIKI.ref` in its `docker-bake.hcl`. The updater resolves the commit and reads the version from the source. Leave the ref unchanged for maintenance updates.
+- **WBS Tools in a Suite release.** The checked-in `.wbs/version` records the Suite version and its exact WBS Tools image. When you prepare WBS Tools, the updater asks whether to adopt the image in WBS. Accepting also prepares a WBS patch. Declining keeps the products independent.
 
-1. Select `main` and the product to release.
-2. Leave **Validate and preview the release without creating tags** checked, run the workflow, and review the result.
-3. Clear that checkbox and run the workflow again to publish.
+### Retry a CI release
 
-Publish required images before WBS. **All projects** performs that ordering and waits for the images before publishing WBS.
+For a transient failure, open the failed run in GitHub Actions and choose **Re-run jobs → Re-run failed jobs**. If only publication failed, the retry reuses the tested images. Existing image version tags are immutable.
 
-Create Release runs the complete build and test gate once before creating any release tags. Each resulting image-tag workflow then builds and publishes only that image instead of repeating the complete matrix. Release tags should therefore be created through Create Release rather than pushed manually. Existing tags are skipped, so interrupted runs can be repeated. Never move a published tag; release a correction as a new version.
+### Local release fallback
 
-When ARM64 releases are enabled, image releases are built natively for AMD64 and ARM64 and published as one OCI image index. Each architecture is pushed by digest first; the release tags resolved from the image's `docker-bake.hcl` are created only after the required builds succeed.
+Release policy is to publish from CI. Use this procedure if CI is unavailable or to see how the release tooling works.
 
-The `WBS_RELEASE_ARM64` Actions repository variable controls the rollout without changing the manifests or release tooling:
+Start from a clean checkout of the promoted `release/wbs-X` commit. Make registry credentials and Git push access available inside the development container.
 
-- `true` builds and tests both architectures, then publishes a multi-platform release.
-- Any other value builds, tests, and publishes AMD64 only. This is the temporary production fallback.
+```bash
+cd development
+./wbs-dev release wikibase quickstatements
+```
 
-Set it under **Repository settings → Secrets and variables → Actions → Variables**. Pull-request and `main` CI remain AMD64-only regardless of this release setting; use the manually dispatched **Build and Test** workflow for one-off ARM64 confidence runs.
+After preflight, this command builds the full test stack locally and pushes the images to a staging registry. It runs the tests against those images, then publishes the selected targets and pushes their release tags.
+
+Use `all` to release every project, including WBS. Add `--preflight` for checks only, or see `./wbs-dev release --help` for registry, platform, and build options.
+
+If local publication fails after the tests pass, use the `--publish` command printed by `wbs-dev release` to retry from the same tested images.
+
+### Platform settings
+
+CI currently publishes AMD64 images. The Actions repository variable `WBS_RELEASE_ARM64=true` enables builds and tests for AMD64 and ARM64.
+
+Local releases default to `linux/amd64`. For a multi-platform local release, use `--platform linux/amd64,linux/arm64` with a builder and runtime that support both architectures. The local release tests each architecture and stages the images in a registry.
+
+## Preview installers
+
+A preview installer sets up Wikibase Suite from a branch build so you can try changes in a local development environment or on a VPS before release. CI publishes the preview automatically when a branch build has images ready, including builds for PRs from this repository. The link follows the latest published build for that branch.
+
+- **On a PR.** Choose **View deployment** under **Deployments**.
+- **On a branch without a PR.** Use the preview link in the summary of the branch's **Publish Installer** run. If the branch needs a build, run **Build and Test** on it.
+- **From the branch name.** Open `https://wmde.github.io/wikibase-suite-install/branch/<slug>.html`. Replace `/` with `--` to get the slug (`feat/example` becomes `feat--example`). Use single hyphens within branch names to avoid collisions.
+
+Run the command from the preview page in your test environment. To update an existing preview, run `git pull` and `./wbs up --update` from its checkout.

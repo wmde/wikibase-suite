@@ -1,6 +1,6 @@
 # Maintaining Wikibase Suite (WBS) Tools
 
-[Back to the release guide](../../docs/release.md#prepare-a-release)
+[Back to the release guide](../../docs/release.md#make-a-release)
 
 WBS Tools is currently published for the Installer. Its shared configuration and lifecycle implementation also provides the internal `wbs install`, `up`, `down`, `status`, and `reset` commands. Installation-only stages live beneath `wbs install`. Treat those commands as an unpublished foundation for possible future operational workflows, not as a supported end-user interface. See [ADR 22](../../docs/adr/0022-wbs-tools-foundation.md).
 
@@ -22,7 +22,7 @@ Run its integration suite:
 wbs-dev test wbs-tools
 ```
 
-To exercise a complete installation with locally built tools and product images, run `./install --from-source` from the repository root.
+To exercise a complete installation with locally built tools and product images, run `wbs-dev install`. Add `--local` for local hostnames or `--web` for the browser installer.
 
 ## Review and release
 
@@ -60,4 +60,4 @@ Before adopting a tools release, verify it with the WBS release that will select
 - Confirm that Corepack installs the pinned pnpm version and production dependencies work on the selected Alpine release.
 - Test the CLI, Installer server, Docker and Compose invocation, Git operations, and every published architecture.
 
-[Continue with release preparation](../../docs/release.md#prepare-a-release)
+[Continue with release preparation](../../docs/release.md#make-a-release)

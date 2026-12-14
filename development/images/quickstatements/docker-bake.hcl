@@ -1,7 +1,7 @@
 # QuickStatements image manifest. Runtime build policy is supplied by wbs-dev.
 
 variable "IMAGE_NAME" { default = "quickstatements" }
-variable "IMAGE_VERSION" { default = "1.2.1" }
+variable "IMAGE_VERSION" { default = "1.2.4" }
 variable "IMAGE_REPOSITORY" { default = "wikibase/quickstatements" }
 variable "TAGS" {
   type    = list(string)
@@ -16,7 +16,7 @@ variable "QUICKSTATEMENTS" {
     name     = "QuickStatements"
     repo     = "https://github.com/magnusmanske/quickstatements.git"
     ref      = "refs/heads/master"
-    commit   = "5daef4bcb4a99eea27b3a3ccc10cae21e6c746f9"
+    commit   = "dfcaf48778fd46e4b2f2027224fa7387c4271169"
   }
 }
 
@@ -25,9 +25,9 @@ variable "MAGNUSTOOLS" {
     name           = "MagnusTools"
     repo           = "https://codeberg.org/magnusmanske/magnustools.git"
     ref            = "refs/heads/master"
-    commit         = "b5686e6b4bc8f95095eea295031718a9186d1510"
+    commit         = "a07c9518986cf48064bfbc4a229cf12a37f6e8a2"
     archive        = "https://codeberg.org/magnusmanske/magnustools/archive/{commit}.tar.gz"
-    archive_sha256 = "0c9eed7856e2437b26defae4ef4a14145c0e5f1caabbe8c64a77a46b7ec72413"
+    archive_sha256 = "3d5fc7d9bcad80e90b11bd37ebface38a6989850b960878ba262af147ed4557a"
   }
 }
 
@@ -43,7 +43,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.8-apache-bookworm"
+    tag    = "8.3.37-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }

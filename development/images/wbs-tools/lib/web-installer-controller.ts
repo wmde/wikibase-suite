@@ -25,7 +25,6 @@ export type WebInstallerOptions = {
 	configurationOnly: boolean;
 	local: boolean;
 	debug: boolean;
-	build: boolean;
 };
 
 const repositoryRoot = process.env.WBS_DIR || '/app/wbs';
@@ -89,11 +88,11 @@ async function provisionCertificate(
 	return true;
 }
 
-async function existingInstallState( localImages: boolean ): Promise<ExistingInstallState> {
+async function existingInstallState(): Promise<ExistingInstallState> {
 	const lastAttemptFailed = inspectInstallationAttempt( installationLog ).failed;
-	const servicesRunning = !lastAttemptFailed && await composeServicesAreRunning( localImages );
+	const servicesRunning = !lastAttemptFailed && await composeServicesAreRunning();
 	const persistentInstallExists = !lastAttemptFailed &&
-		( servicesRunning || await installedSuiteExists( localImages ) );
+		( servicesRunning || await installedSuiteExists() );
 	return classifyExistingInstallState( {
 		lastAttemptFailed,
 		servicesRunning,
@@ -105,8 +104,7 @@ function sharedWorkerArgs(): string[] {
 	const passthrough = ( process.env.WBS_TOOLS_ENV_PASSTHROUGH || '' )
 		.split( /\s+/ ).filter( Boolean );
 	const environment = [
-		'COMPOSE_PROJECT_NAME', 'BUILD_CACHE_REGISTRY', 'GITHUB_ACTIONS',
-		'SERVER_IP', 'WBS_DEV_IMAGE', 'WBS_TOOLS_IMAGE', ...passthrough
+		'COMPOSE_PROJECT_NAME', 'SERVER_IP', 'WBS_INSTALL_IMAGE_OVERRIDE', 'WBS_TOOLS_IMAGE', ...passthrough
 	];
 	const args = [ '--rm' ];
 	for ( const name of environment ) {
@@ -126,18 +124,12 @@ function sharedWorkerArgs(): string[] {
 	return args;
 }
 
-async function startWorker( build: boolean, debug: boolean ): Promise<void> {
-	const roleArgs = [ 'install', 'worker' ];
-	if ( build || process.env.WBS_BUILD_IMAGES === 'true' ) {
-		roleArgs.push( '--build' );
-	} else if ( process.env.WBS_LOCAL_IMAGES === 'true' ) {
-		roleArgs.push( '--local-images' );
-	}
+async function startWorker( debug: boolean ): Promise<void> {
 	await runProcess( 'docker', [
 		'run', '-d', '--name', installerWorkerContainer, '--network', 'none',
 		'-e', `LAUNCH_TRIGGER_PATH=${ triggerPath }`,
 		...sharedWorkerArgs(), toolsImage,
-		'node', '/app/dist/wbs.js', ...roleArgs
+		'node', '/app/dist/wbs.js', 'install', 'worker'
 	], { quiet: !debug } );
 }
 
@@ -151,7 +143,7 @@ async function startDevelopmentServer(
 ): Promise<void> {
 	const mock = process.env.INSTALLER_DEV_MOCK === 'true';
 	if ( !mock ) {
-		await startWorker( options.build, options.debug );
+		await startWorker( options.debug );
 	}
 	showUrl( host, code, selfSigned );
 	try {
@@ -189,9 +181,7 @@ export async function launchWebInstaller( options: WebInstallerOptions ): Promis
 	const host = options.local ? 'localhost' :
 		`wbs-installer-${ randomBytes( 4 ).toString( 'hex' ) }.${ serverIp }.nip.io`;
 	const code = accessCode();
-	const installState = await existingInstallState(
-		process.env.WBS_LOCAL_IMAGES === 'true' || options.build
-	);
+	const installState = await existingInstallState();
 	console.log( '🔧 Launching web-based installer...' );
 	console.log();
 	const selfSigned = await provisionCertificate( host, options.local, options.debug );
@@ -235,6 +225,6 @@ export async function launchWebInstaller( options: WebInstallerOptions ): Promis
 		await runProcess( 'docker', [ 'wait', installerWebContainer ], { quiet: !options.debug } );
 		await stopInstallerSession();
 	} else {
-		await startWorker( options.build, options.debug );
+		await startWorker( options.debug );
 	}
 }

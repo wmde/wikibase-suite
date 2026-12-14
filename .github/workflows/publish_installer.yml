@@ -1,197 +1,118 @@
 name: Publish Installer
 
 on:
-  workflow_run:
-    workflows:
-      - "Build and Test"
-    types:
-      - completed
-  pull_request_target:
-    types:
-      - closed
+  delete:
   push:
     tags:
       - 'wbs@*'
   workflow_dispatch:
     inputs:
       target:
-        description: 'PR number (pr-942) or WBS tag (wbs@8.0.0) to republish.'
+        description: 'Branch (branch:feature/example) or WBS release tag.'
         type: string
         required: true
+      commit:
+        description: 'Source commit for a published preview build.'
+        type: string
+        required: false
+      build_tag:
+        description: 'CI run tag (dev-RUN-ATTEMPT) that published the preview aliases.'
+        type: string
+        required: false
+      pr:
+        description: 'Optional PR number for the deployment link.'
+        type: string
+        required: false
 
 permissions:
+  actions: read
   contents: read
-  packages: write
-  pull-requests: write
 
 concurrency:
-  group: installer-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.ref_name || inputs.target || github.run_id }}
+  group: installer-${{ inputs.target || (github.event_name == 'delete' && format('branch:{0}', github.event.ref)) || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   validate-manual-target:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.target, 'branch:')
     runs-on: ubuntu-24.04
     steps:
       - name: Validate publication target
         env:
           TARGET: ${{ inputs.target }}
+          COMMIT: ${{ inputs.commit }}
+          BUILD_TAG: ${{ inputs.build_tag }}
         run: |
-          if [[ ! "$TARGET" =~ ^(pr-[1-9][0-9]*|wbs@[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "Expected a target such as pr-942 or wbs@8.0.0; received $TARGET." >&2
+          if [[ ! "$TARGET" =~ ^wbs@[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid publication target: $TARGET." >&2
+            exit 1
+          fi
+          if [[ -n "$COMMIT" || -n "$BUILD_TAG" ]]; then
+            echo 'Release publication does not take a CI preview commit or build tag.' >&2
             exit 1
           fi
 
-  cleanup-pr:
-    if: github.event_name == 'pull_request_target'
+  cleanup-branch:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          # A PR-close event must only run trusted cleanup code from the base branch.
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Remove PR installer publications
+      - name: Remove the branch installer
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: .github/scripts/publish-installer.sh cleanup-pr
+          SOURCE_BRANCH: ${{ github.event.ref }}
+        run: .github/scripts/publish-installer.sh cleanup-branch
 
-  publish-pr:
+  publish-preview:
     if: >-
-      (
-        github.event_name == 'workflow_run' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.pull_requests[0].number != null
-      ) || (
-        github.event_name == 'workflow_dispatch' &&
-        startsWith(inputs.target, 'pr-')
-      )
+      github.event_name == 'workflow_dispatch' &&
+      startsWith(inputs.target, 'branch:')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-
+    permissions:
+      actions: read
+      contents: read
+      deployments: write
+    env:
+      PREVIEW_TARGET: ${{ inputs.target }}
+      SOURCE_COMMIT: ${{ inputs.commit }}
+      BUILD_TAG: ${{ inputs.build_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # Deliberately use trusted publisher code, never code from the PR.
+          # The privileged publisher always runs trusted default-branch code.
           ref: ${{ github.event.repository.default_branch }}
-
-      - name: Resolve pull request publication
-        id: pull-request
+      - name: Verify the CI preview build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          AUTOMATIC_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
-          AUTOMATIC_HEAD_SHA: ${{ github.event.workflow_run.pull_requests[0].head.sha }}
-          MANUAL_TARGET: ${{ inputs.target }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == 'workflow_run' ]]; then
-            pr_number="$AUTOMATIC_PR_NUMBER"
-            head_sha="$AUTOMATIC_HEAD_SHA"
-          else
-            pr_number="${MANUAL_TARGET#pr-}"
-            pull_request="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
-            head_sha="$(jq -r '.head.sha' <<< "$pull_request")"
-          fi
-          {
-            echo "number=$pr_number"
-            echo "head_sha=$head_sha"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish coordinated PR images
-        env:
           ORIGIN_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
-          PR_HEAD_SHA: ${{ steps.pull-request.outputs.head_sha }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .github/scripts/publish-installer.sh prepare-pr
-
-      - name: Dispatch PR installer publication
+        run: .github/scripts/publish-installer.sh prepare-preview
+      - name: Publish preview installer
+        id: publish_preview
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
-        run: .github/scripts/publish-installer.sh dispatch-pr
-
-      - name: Summarize PR installer
-        id: installer
+        run: .github/scripts/publish-installer.sh dispatch-preview
+      - name: Summarize preview installer
         env:
-          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
-          PR_HEAD_SHA: ${{ steps.pull-request.outputs.head_sha }}
+          PREVIEW_PAGE: ${{ steps.publish_preview.outputs.page_url }}
         run: |
-          short_sha="${PR_HEAD_SHA:0:12}"
-          payload="$RUNNER_TEMP/wikibase-suite-installer/pr-dispatch.json"
-          if [[ ! -s "$payload" ]]; then
-            echo 'published=false' >> "$GITHUB_OUTPUT"
-            echo 'No PR installer was published by this run.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          current="$(jq -r '.client_payload.current' "$payload")"
-          if [[ "$current" == true ]]; then
-            installer_url="https://wmde.github.io/wikibase-suite-install/pr-${PR_NUMBER}"
-          else
-            installer_url="https://wmde.github.io/wikibase-suite-install/pr-${PR_NUMBER}-${short_sha}"
-          fi
           {
-            echo 'published=true'
-            echo "current=$current"
-            echo "url=$installer_url"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo '### Wikibase Suite PR installer'
+            echo '### Preview installer'
             echo
-            echo 'Use this installer URL instead of the one in the published documentation to test this PR:'
-            echo
-            echo '```sh'
-            echo "curl -fsSL $installer_url | bash"
-            echo '```'
+            echo "[Open the preview installer]($PREVIEW_PAGE)"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Comment PR installer
-        if: >-
-          steps.installer.outputs.published == 'true' &&
-          steps.installer.outputs.current == 'true'
+      - name: Link preview to PR
+        if: inputs.pr != ''
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INSTALLER_URL: ${{ steps.installer.outputs.url }}
-          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
-        run: |
-          marker='<!-- wikibase-suite-pr-installer -->'
-          body="$(printf '%s\n' \
-            "$marker" \
-            '### Test this PR installer' \
-            '' \
-            'Use this command instead of the installer command in the published documentation:' \
-            '' \
-            '```sh' \
-            "curl -fsSL $INSTALLER_URL | bash" \
-            '```' \
-            '' \
-            'This URL tracks the latest successfully published source and image build for this PR.')"
-          comment_id="$(
-            gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
-              --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | contains("<!-- wikibase-suite-pr-installer -->")) | .id' |
-              tail -n 1
-          )"
-          if [[ -n "$comment_id" ]]; then
-            gh api --method PATCH \
-              "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" \
-              -f body="$body"
-          else
-            gh api --method POST \
-              "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
-              -f body="$body"
-          fi
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+          PREVIEW_PAGE: ${{ steps.publish_preview.outputs.page_url }}
+        run: .github/scripts/publish-installer.sh link-preview-to-pr
 
   publish-release:
     if: >-
@@ -209,10 +130,12 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: ${{ github.event_name == 'push' && github.ref || inputs.target }}
+          # A manual run uses the selected workflow revision to publish any release tag.
+          ref: ${{ github.sha }}
 
       - name: Publish release installer
         env:
           GH_TOKEN: ${{ secrets.GH_WBS_BOT_TOKEN }}
           ORIGIN_REPOSITORY: ${{ github.repository }}
+          RELEASE_REF: ${{ github.event_name == 'push' && github.ref_name || inputs.target }}
         run: .github/scripts/publish-installer.sh publish-release

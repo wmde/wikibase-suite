@@ -5,6 +5,7 @@ import { registerInstallCommand } from './commands/install.js';
 import { registerResetCommand } from './commands/reset.js';
 import { registerStatusCommand } from './commands/status.js';
 import { registerUpCommand } from './commands/up.js';
+import { IncompleteConfigurationError } from './lib/compose.js';
 import { versionText } from './lib/version.js';
 import { captureProcessOutputInWbsLog } from './lib/wbs-log.js';
 
@@ -31,6 +32,10 @@ async function main(): Promise<void> {
 }
 
 void main().catch( ( error ) => {
-	console.error( error instanceof Error ? `wbs: ${ error.message }` : error );
+	if ( error instanceof IncompleteConfigurationError ) {
+		console.error( error.message );
+	} else {
+		console.error( error instanceof Error ? `wbs: ${ error.message }` : error );
+	}
 	process.exitCode = 1;
 } );

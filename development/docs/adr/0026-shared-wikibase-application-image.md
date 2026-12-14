@@ -1,4 +1,4 @@
-# 25) Shared Wikibase application image for Suite and Cloud {#adr_0025}
+# 26) Shared Wikibase application image for Suite and Cloud {#adr_0026}
 
 Date: 2026-09-18
 
@@ -14,9 +14,10 @@ Wikibase image build that produces a neutral runtime and two product variants.
 The proposal keeps both products' configuration implementations in the same
 maintained image source, with each variant packaging its own configuration.
 
-**This POC targets MediaWiki 1.46.0, the version selected by the Suite image on
-this branch. It is not yet a drop-in replacement for Cloud's MediaWiki 1.43
-deployment.** A `wikibase-cloud` image based on MediaWiki 1.43, bundling the
+**This POC tracks the Suite image's MediaWiki 1.46 line. The September Cloud
+rehearsal used MediaWiki 1.46.0, and the refreshed build pins MediaWiki 1.46.2
+from Git source.** Replacing Cloud's MediaWiki 1.43 deployment still requires
+validating existing-tenant upgrades. A `wikibase-cloud` image based on MediaWiki 1.43, bundling the
 unmigrated 1.43-based `wbstack/mediawiki` code, is a possible alternative. This
 POC has not attempted that approach, choosing instead to use Suite's existing
 MediaWiki 1.46 image base as-is.

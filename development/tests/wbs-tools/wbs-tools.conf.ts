@@ -23,7 +23,7 @@ export const testEnv = TestEnv.create( {
 	onPrepare: async () => {
 		try {
 			await testEnv.up();
-			startInstaller();
+			await startInstaller();
 		} catch ( error ) {
 			collectDiagnostics();
 			stopInstaller();

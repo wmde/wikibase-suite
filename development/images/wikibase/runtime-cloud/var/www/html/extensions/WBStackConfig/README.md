@@ -4,7 +4,7 @@ This prototype package contains the configuration currently embedded in `wbstack
 
 The Cloud image selects `/opt/wikibase-cloud/CloudSettings.php` through `MW_CONFIG_FILE`. That entry point loads this package; `PLATFORM_API_BACKEND_HOST` supplies the lookup API host. The Suite variant packages its own configuration instead.
 
-See [ADR 25](../../../../../../../../docs/adr/0025-shared-wikibase-application-image.md) for the shared-image proposal, prototype evidence, and remaining architectural decisions.
+See [ADR 26](../../../../../../../../docs/adr/0026-shared-wikibase-application-image.md) for the shared-image proposal, prototype evidence, and remaining architectural decisions.
 
 ## Responsibilities
 

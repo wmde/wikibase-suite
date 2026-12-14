@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { composeConfiguration } from '../../images/wbs-tools/lib/compose.js';
+import { composeOverride, suiteImageServices } from '../../images/wbs-tools/lib/compose-image-overrides.js';
 import { buildAllImages } from '../build/images.js';
 import type { RepositoryContext } from '../../lib/context.js';
 import {
@@ -9,6 +11,7 @@ import {
 export interface InstallerDevWebDependencies {
 	buildLocalImages: () => Promise<void>;
 	commandRunner: CommandRunner;
+	readComposeConfiguration: typeof composeConfiguration;
 }
 
 export interface InstallerDevWebOptions {
@@ -20,7 +23,8 @@ function defaultDependencies(
 ): InstallerDevWebDependencies {
 	return {
 		buildLocalImages: async () => await buildAllImages( context ),
-		commandRunner: new ProcessCommandRunner()
+		commandRunner: new ProcessCommandRunner(),
+		readComposeConfiguration: composeConfiguration
 	};
 }
 
@@ -30,7 +34,10 @@ export async function runInstallerDevWeb(
 	dependencies = defaultDependencies( context )
 ): Promise<void> {
 	const root = context.hostRepositoryRoot;
+	let imageOverride: string | undefined;
 	if ( !options.mock ) {
+		const services = suiteImageServices( await dependencies.readComposeConfiguration( root ) );
+		imageOverride = composeOverride( services, 'wikibase', 'latest', { pullPolicy: 'never' } );
 		await dependencies.buildLocalImages();
 	}
 
@@ -60,9 +67,8 @@ export async function runInstallerDevWeb(
 				WBS_DEVELOPMENT_ROOT: context.developmentRoot,
 				WBS_INSTALLER_CONTAINER_NAME: 'wbs-dev-installer-web',
 				WBS_INSTALLER_WORKER_CONTAINER_NAME: 'wbs-dev-installer-worker',
-				WBS_LOCAL_IMAGES: 'true',
+				WBS_INSTALL_IMAGE_OVERRIDE: imageOverride,
 				WBS_STATE_DIR: stateRoot,
-				WBS_TOOLS_ENV_PASSTHROUGH: 'WBS_TEST_IMAGE_REGISTRY WBS_TEST_IMAGE_TAG',
 				WBS_TOOLS_IMAGE: `${ imageRegistry }/wbs-tools:${ imageTag }`
 			}
 		}
