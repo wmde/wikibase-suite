@@ -1,0 +1,28 @@
+From 2e9055e91a7cf91c2730eb1c048057268bb70cd3 Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Tue, 21 Oct 2025 10:06:44 +0000
+Subject: [PATCH] Remove warning when using OAuth server's URL
+
+Backport for Wikibase Cloud.
+
+Bug: T407478
+Change-Id: I9f13979568c219c251cc5a19091f8c1cbd9da6a9
+---
+
+diff --git a/src/Control/ConsumerSubmitControl.php b/src/Control/ConsumerSubmitControl.php
+index af6fc9b..b670ce0 100644
+--- a/src/Control/ConsumerSubmitControl.php
++++ b/src/Control/ConsumerSubmitControl.php
+@@ -149,12 +149,6 @@
+ 						return StatusValue::newFatal(
+ 							new ApiMessage( 'mwoauth-error-callback-url-must-be-https', 'invalid_callback_url' )
+ 						);
+-					} elseif ( ( $isOAuth1 || $vals['oauth2IsConfidential'] )
+-						&& WikiMap::getWikiFromUrl( $s )
+-					) {
+-						return StatusValue::newGood()->warning(
+-							new ApiMessage( 'mwoauth-error-callback-server-url', 'invalid_callback_url' )
+-						);
+ 					} elseif ( ( $isOAuth2 || !$vals['callbackIsPrefix'] )
+ 						&& in_array( $urlParts['path'] ?? '', [ '', '/' ], true )
+ 						&& !( $urlParts['query'] ?? false )

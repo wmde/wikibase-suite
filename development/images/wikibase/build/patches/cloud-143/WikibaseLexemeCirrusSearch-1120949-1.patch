@@ -1,0 +1,38 @@
+From 5b394184c0bfd2dc53c018c321ef8f70361ad023 Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Fri, 14 Apr 2023 11:47:08 +0000
+Subject: [PATCH] Add a config option to allow ignoring Elasticsearch errors
+
+Backport for Wikibase Cloud.
+
+Bug: T334191
+Change-Id: Ia4556c9f25f73579c4a39555aef4379d5a76519f
+---
+
+diff --git a/src/LexemeSearchEntity.php b/src/LexemeSearchEntity.php
+index ee031b9..00345eb 100644
+--- a/src/LexemeSearchEntity.php
++++ b/src/LexemeSearchEntity.php
+@@ -11,6 +11,7 @@
+ use Elastica\Query\MatchQuery;
+ use Elastica\Query\Term;
+ use MediaWiki\Language\Language;
++use MediaWiki\MediaWikiServices;
+ use MediaWiki\Request\WebRequest;
+ use Wikibase\DataModel\Entity\EntityIdParser;
+ use Wikibase\Lexeme\MediaWiki\Content\LexemeContent;
+@@ -204,7 +205,13 @@
+ 		if ( $result->isOK() ) {
+ 			$result = $result->getValue();
+ 		} else {
+-			throw new EntitySearchException( $result );
++			$services = MediaWikiServices::getInstance();
++			$config = $services->getConfigFactory()->makeConfig( 'WikibaseCirrusSearch' );
++
++			if ( !$config->get( 'ElasticErrorFailSilently' ) ) {
++				throw new EntitySearchException( $result );
++			}
++			$result = [];
+ 		}
+ 
+ 		if ( $searcher->isReturnRaw() ) {

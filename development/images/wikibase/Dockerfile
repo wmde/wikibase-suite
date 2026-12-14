@@ -125,7 +125,8 @@ RUN set -eux; \
     git config --system url."https://github.com/wmde/DataValuesJavaScript.git".insteadOf "https://phabricator.wikimedia.org/source/datavalues-javascript.git"; \
     git config --system url."https://github.com/wmde/WikibaseDataModelJavaScript.git".insteadOf "https://phabricator.wikimedia.org/source/wikibase-data-model.git"; \
     git config --system url."https://github.com/wikimedia/wikibase-termbox.git".insteadOf "https://gerrit.wikimedia.org/r/wikibase/termbox"; \
-    git config --system url."https://github.com/wikimedia/wikibase-javascript-api.git".insteadOf "https://gerrit.wikimedia.org/r/wikibase/javascript-api"
+    git config --system url."https://github.com/wikimedia/wikibase-javascript-api.git".insteadOf "https://gerrit.wikimedia.org/r/wikibase/javascript-api"; \
+    git config --system url."https://github.com/wikimedia/VisualEditor.git".insteadOf "https://gerrit.wikimedia.org/r/VisualEditor/VisualEditor.git"
 USER nobody
 
 COPY --chown=nobody:nogroup --chmod=755 build/extensions.json /tmp/extensions.json
@@ -139,9 +140,10 @@ RUN php /tmp/InstallExtensions.php /tmp/extensions.json && \
 
 # ###########################################################################
 # hadolint ignore=DL3006
-# The neutral Wikibase runtime. Product variants add their own configuration
-# ownership and local extensions in stages below.
-FROM mediawiki AS wikibase
+# Shared runtime for the Git-and-Composer-built application.
+FROM mediawiki-runtime AS wikibase-runtime
+
+WORKDIR /var/www/html
 
 LABEL org.opencontainers.image.source="https://github.com/wmde/wikibase-suite"
 
@@ -155,15 +157,6 @@ ENV WIKIBASE_IMAGE_VERSION=${WIKIBASE_IMAGE_VERSION}
 RUN { \
     echo 'error_reporting = E_ALL ^ E_DEPRECATED'; \
 } > /usr/local/etc/php/conf.d/error_reporting.ini
-
-COPY --from=composer --chown=nobody:nogroup /var/www/html /var/www/html
-
-# Remove world writable flag, in combination with sticky bit it breaks the w link
-# https://github.com/wmde/wikibase-suite/commit/545c7aeec8d0245dc597d500afc934b40e656b3c
-# Make upload path writable for the webserver user
-RUN chmod o-w /var/www/html && \
-    ln -s /var/www/html/ /var/www/html/w && \
-    chown www-data /var/www/html/images -R
 
 # Shared runtime files used by all Wikibase variants.
 COPY runtime/entrypoint.sh /entrypoint.sh
@@ -184,45 +177,34 @@ ENV MW_WG_SITENAME=wikibase \
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["web"]
 
-# ###########################################################################
-# Cloud-specific derivative. It starts from the neutral Wikibase runtime, not
-# the Suite variant, and is selected only by the wikibase-cloud Bake target.
-FROM wikibase AS wikibase-cloud
+FROM wikibase-runtime AS wikibase
 
-# Cloud job code uses pcntl. Score and its LilyPond dependency are supplied by
-# the shared image alongside the other optional extensions.
-RUN docker-php-ext-install pcntl
+COPY --from=composer --chown=nobody:nogroup /var/www/html /var/www/html
 
-# Cloud runtime files mirror their final paths, just as the Suite runtime files
-# above do. They are copied only by this Cloud-derived target.
-COPY --chown=nobody:nogroup runtime-cloud/ /
-
-# Cloud owns the selected configuration entry point and bypasses Suite setup.
-ENV MW_CONFIG_FILE=/opt/wikibase-cloud/CloudSettings.php
-
-# Cloud disables localization recaching during normal requests. Build its cache
-# through the static database-less maintenance profile instead.
-ARG LOCALIZATION_CACHE_THREAD_COUNT=1
-RUN WBS_DOMAIN=maint php /var/www/html/maintenance/run.php rebuildLocalisationCache \
-        --threads="${LOCALIZATION_CACHE_THREAD_COUNT}" \
-        --no-database \
-        --skip-message-purge \
-        --no-progress
+# Preserve Suite's application layout and make the upload directory writable.
+RUN chmod o-w /var/www/html && \
+    ln -s /var/www/html/ /var/www/html/w && \
+    install -d -o www-data -g www-data /var/log/mediawiki && \
+    chown www-data /var/www/html/images -R
 
 # ###########################################################################
-# Compatibility build for the existing Cloud 1.43 deployment. The pinned Cloud
-# source already contains the assembled application, including its exact extension
-# and Composer versions, patches, and entrypoint shims.
-FROM mediawiki-runtime AS wikibase-cloud-143
+# Cloud uses the same built application, laid out at its existing /w path.
+FROM wikibase-runtime AS wikibase-cloud-143
 
-WORKDIR /var/www/html
-COPY runtime/etc/apache2/conf-available/mediawiki.conf /etc/apache2/conf-available/mediawiki.conf
-# Bake supplies cloud-143-dist as a named build context.
+COPY --from=composer --chown=www-data:www-data /var/www/html/ /var/www/html/w/
+# Bake supplies the WBStack source checkout as a named build context.
 # hadolint ignore=DL3022
-COPY --from=cloud-143-dist --chown=www-data:www-data / /var/www/html/w/
-RUN a2enmod rewrite; \
-    a2enconf mediawiki; \
-    docker-php-ext-install pcntl; \
+COPY --from=cloud-source --chown=www-data:www-data /dist-persist/LocalSettings.php /dist-persist/health.php /dist-persist/robots.txt /var/www/html/w/
+# hadolint ignore=DL3022
+COPY --from=cloud-source --chown=www-data:www-data /dist-persist/resources/ /var/www/html/w/resources/
+# hadolint ignore=DL3022
+COPY --from=cloud-source --chown=www-data:www-data /dist-persist/wbstack/ /var/www/html/w/wbstack/
+# hadolint ignore=DL3022
+COPY --from=cloud-source /sync/05-entrypoint-overrides.php /tmp/wbstack/sync/
+RUN docker-php-ext-install pcntl; \
+    ln -s /var/www/html/w /tmp/wbstack/dist; \
+    php /tmp/wbstack/sync/05-entrypoint-overrides.php; \
+    rm -r /tmp/wbstack; \
     printf '%s\n' \
         'memory_limit=256M' \
         'opcache.memory_consumption=128' \

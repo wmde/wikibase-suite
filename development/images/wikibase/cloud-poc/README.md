@@ -1,82 +1,43 @@
-# Cloud Compose POC
+# Cloud image POC on MediaWiki 1.43
 
-This is a local two-tenant Compose fixture for the `wikibase-cloud` image
-target. It adapts the existing WBStack MediaWiki Compose contract: a shared
-MediaWiki container resolves each request domain through `api.svc` and then
-uses that tenant's database and settings.
+This branch builds MediaWiki 1.43.13 for the Suite, neutral Wikibase runtime,
+and Cloud targets. All three use the same MediaWiki source checkout,
+extension and skin registry, patch installer, and Composer build. The Cloud
+target packages the result under `/var/www/html/w`, where the existing
+`mediawiki-143` deployment expects it.
 
-Related documents:
+The [Cloud release behind `sha-a3ce3a6`](https://github.com/wbstack/mediawiki/tree/a3ce3a6a154e1733abf40be6b55452605e3de9c6)
+supplied the initial MediaWiki, extension, and skin commits and the patches in
+`build/patches/cloud-143/`. The upstream Wikibase and VisualEditor Git commits
+come from the revision metadata in Cloud's respective source archives.
+Suite-only dependencies have separate 1.43-compatible pins in the same registry.
+Composer resolves the merged package requirements during the Suite build.
 
-- [ADR 26: Shared Wikibase application image for Suite and Cloud](../../../docs/adr/0026-shared-wikibase-application-image.md)
-  covers the POC's proposal, objectives, architecture, and remaining questions.
-- [The MediaWiki 1.46 adaptation review](docs/mw146-adaptation.md) compares the
-  WBStack-derived runtime code packaged into the `wikibase-cloud` image with
-  its recorded upstream revision. It includes a [semantic diff](docs/mw146-adaptation.diff).
-- [Cloud Kubernetes validation](docs/kubernetes-validation.md) records the
-  isolated full-stack rehearsal of the Suite-built Cloud image and its result.
+## Build and update
 
-## Build and run the fixture
-
-Before starting it, map both test hosts to localhost:
-
-```
-127.0.0.1 cloud1.wikibase.test cloud2.wikibase.test
-```
-
-Build the local Cloud image from the Wikibase image directory:
-
-```
-(cd development/images/wikibase && docker buildx bake --load wikibase-cloud)
-```
-
-The WBS development command also accepts the Cloud target and builds it
-alongside the default Suite target:
-
-```
-wbs-dev build wikibase --load wikibase-cloud
-```
-
-Then start the fixture:
-
-```
-docker compose -f development/images/wikibase/cloud-poc/compose.yml up --build
-```
-
-After the one-shot `bootstrap` service completes, visit:
-
-- `http://cloud1.wikibase.test:5440/wiki/Main_Page`
-- `http://cloud2.wikibase.test:5440/wiki/Main_Page`
-
-The fixture creates fresh MediaWiki 1.46 schemas for two static tenants. It is
-for local POC use; its scope and remaining integration work are recorded in the
-ADR.
-
-## MediaWiki 1.43 compatibility build
-
-The separate `wikibase-cloud-143` target reuses the Suite PHP build and Apache
-configuration. It packages the assembled `dist/` tree from [the Cloud source
-revision behind `sha-a3ce3a6`](https://github.com/wbstack/mediawiki/tree/a3ce3a6a154e1733abf40be6b55452605e3de9c6).
-That tree carries MediaWiki 1.43.13, Cloud's pinned extensions and Composer
-dependencies, and its original settings and entrypoint shims at `/var/www/html/w`.
-The 1.43 build uses Cloud's PHP, APCu, and Redis versions.
+From the repository root:
 
 ```sh
-(cd development/images/wikibase && docker buildx bake wikibase-cloud-143)
+(cd development/images/wikibase && docker buildx bake wikibase wikibase-cloud-143)
 ```
 
-In the existing local Cloud release, use `wikibase/wikibase-cloud` with tag
-`mw1.43.13-poc` as the `mediawiki-143` image. Keep the Platform API on
-`mw1.43-wbs2` and retain the release's existing role configuration and services.
-Use a unique tag for subsequent cluster trials so the node pulls the new image.
+The standard `wbs-dev update wikibase` command refreshes MediaWiki on
+`REL1_43` and resolves the extension and skin refs in `build/extensions.json`.
+Review the proposed commits, test the Cloud patches against them, and rebuild
+both images. Update `CLOUD_SOURCE.commit` in the Bake manifest to select a
+different revision from the designated WBStack source branch. This source
+supplies only Cloud's settings, custom PHP, static resources, and entrypoint
+shim script. Suite builds the application and its dependencies itself.
 
-On December 14, 2026, the ARM64 candidate passed the existing OrbStack Cloud
-release's alpha readiness probe after an image-only override. The API, backend
-and web pods could not schedule because the node had insufficient memory. The
-Platform API also had no ready backend endpoint. The original image settings
-were restored after the trial.
+## Try the image in Cloud
 
-A separate two-tenant Compose smoke test loaded the Platform API's original
-`mw1.43-wbs2` schema with tenant-specific table prefixes. Both tenants passed
-`wbstackInit` and served MediaWiki 1.43.13 with distinct site names. A
-tenant-scoped CLI edit appeared only on its target wiki. The fixture used a mock
-WikiInfo API.
+In a healthy local Cloud stack, override the existing `mediawiki-143` image
+repository to `wikibase/wikibase-cloud` and its tag to `mw1.43.13-poc`.
+Keep the Platform API on `mw1.43-wbs2` and use the existing roles, probes,
+service names and tenant routing. Use a fresh image tag for subsequent trials
+when the cluster uses `IfNotPresent`.
+
+The earlier [assembled-tree trial](https://github.com/wmde/wikibase-suite/blob/a3df1918/development/images/wikibase/cloud-poc/README.md)
+and the [MediaWiki 1.46 POC](https://github.com/wmde/wikibase-suite/pull/973) are
+separate baselines. The checked-in Compose fixture and Kubernetes notes from
+that POC describe the 1.46 variant.

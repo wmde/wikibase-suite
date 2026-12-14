@@ -15,6 +15,11 @@ foreach ( $registry['extensions'] ?? [] as $extension ) {
 	if ( !is_array( $source ) ) {
 		continue;
 	}
+	$directory = $extension['directory'] ?? 'extensions';
+	if ( !in_array( $directory, [ 'extensions', 'skins' ], true ) ) {
+		throw new RuntimeException( "Invalid install directory for $name." );
+	}
+	$target = "$directory/$name";
 	if ( isset( $source['path'] ) ) {
 		if ( $localSourceRoot === null ) {
 			continue;
@@ -23,7 +28,6 @@ foreach ( $registry['extensions'] ?? [] as $extension ) {
 			throw new RuntimeException( "Local extension $name has an invalid source path." );
 		}
 		$localSource = "$localSourceRoot/{$source['path']}";
-		$target = "extensions/$name";
 		if ( !is_dir( $localSource ) ) {
 			throw new RuntimeException( "Missing local extension source for $name." );
 		}
@@ -39,7 +43,6 @@ foreach ( $registry['extensions'] ?? [] as $extension ) {
 	if ( !is_string( $source['repo'] ) || !is_string( $source['ref'] ?? null ) || !is_string( $source['commit'] ?? null ) ) {
 		throw new RuntimeException( "Git extension $name must declare repo, ref, and commit." );
 	}
-	$target = "extensions/$name";
 	$commands = [
 		"rm -rf " . escapeshellarg( $target ),
 		"mkdir -p " . escapeshellarg( $target ),

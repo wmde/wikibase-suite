@@ -1,0 +1,53 @@
+From 0c7ff1666d2453db990172fad4d7abb6734d0ccc Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Fri, 14 Apr 2023 11:31:29 +0000
+Subject: [PATCH] Add a config option to allow ignoring Elasticsearch errors
+
+Backport for Wikibase Cloud.
+
+Bug: T334191
+Change-Id: I79ede38f25137518c7d540c14ec1204748d66c47
+---
+
+diff --git a/extension.json b/extension.json
+index 00d0037..3725d71 100644
+--- a/extension.json
++++ b/extension.json
+@@ -84,6 +84,10 @@
+ 		"LicenseMapping": {
+ 			"value": [],
+ 			"description": "Map of licence search strings to wikibase statements."
++		},
++		"ElasticErrorFailSilently": {
++			"value": false,
++			"description": "Don't throw an EntitySearchException when an Elasticsearch query fails."
+ 		}
+ 	},
+ 	"ConfigRegistry": {
+diff --git a/src/EntitySearchElastic.php b/src/EntitySearchElastic.php
+index dc42814..44101dd 100644
+--- a/src/EntitySearchElastic.php
++++ b/src/EntitySearchElastic.php
+@@ -10,6 +10,7 @@
+ use Elastica\Query\MatchQuery;
+ use Elastica\Query\Term;
+ use MediaWiki\Language\Language;
++use MediaWiki\MediaWikiServices;
+ use MediaWiki\Request\FauxRequest;
+ use MediaWiki\Request\WebRequest;
+ use Wikibase\DataModel\Entity\EntityIdParser;
+@@ -312,7 +313,13 @@
+ 		if ( $result->isOK() ) {
+ 			$result = $result->getValue();
+ 		} else {
+-			throw new EntitySearchException( $result );
++			$services = MediaWikiServices::getInstance();
++			$config = $services->getConfigFactory()->makeConfig( 'WikibaseCirrusSearch' );
++
++			if ( !$config->get( 'ElasticErrorFailSilently' ) ) {
++				throw new EntitySearchException( $result );
++			}
++			$result = [];
+ 		}
+ 
+ 		if ( $searcher->isReturnRaw() ) {

@@ -1,0 +1,63 @@
+From a434c3c1505cfc5a0a14a23517520232b53660f1 Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Tue, 22 Aug 2023 13:17:34 +0000
+Subject: [PATCH] Support for fallback search helpers in CombinedEntitySearchHelper
+
+Backport for Wikibase Cloud.
+
+Bug: T335105
+Change-Id: I6dc9966e27a544d5e3c1c2ea44c0d6f756fef169
+---
+
+diff --git a/repo/includes/Api/CombinedEntitySearchHelper.php b/repo/includes/Api/CombinedEntitySearchHelper.php
+index 126f6b4..142af6e 100644
+--- a/repo/includes/Api/CombinedEntitySearchHelper.php
++++ b/repo/includes/Api/CombinedEntitySearchHelper.php
+@@ -18,12 +18,20 @@
+ 	private $searchHelpers;
+ 
+ 	/**
+-	 * @param array $searchHelpers ordered array of EntitySearchHelpers to be used.
++	 * @var EntitySearchHelper[]
+ 	 */
+-	public function __construct( array $searchHelpers ) {
++	private $searchHelpersFallback;
++
++	/**
++	 * @param array $searchHelpers ordered array of EntitySearchHelpers to be used.
++	 * @param array $searchHelpersFallback ordered array of EntitySearchHelpers for when no results are found using $searchHelpers.
++	 */
++	public function __construct( array $searchHelpers, array $searchHelpersFallback = [] ) {
+ 		Assert::parameterElementType( EntitySearchHelper::class, $searchHelpers, '$searchHelpers' );
++		Assert::parameterElementType( EntitySearchHelper::class, $searchHelpersFallback, '$searchHelpersFallback' );
+ 
+ 		$this->searchHelpers = $searchHelpers;
++		$this->searchHelpersFallback = $searchHelpersFallback;
+ 	}
+ 
+ 	/**
+@@ -56,6 +64,24 @@
+ 			}
+ 		}
+ 
++		if ( !$allSearchResults ) {
++			foreach ( $this->searchHelpersFallback as $helper ) {
++				$newResults = $helper->getRankedSearchResults(
++					$text,
++					$languageCode,
++					$entityType,
++					$limit - count( $allSearchResults ),
++					$strictLanguage,
++					$profileContext
++				);
++				$allSearchResults = $this->mergeSearchResults( $allSearchResults, $newResults, $limit );
++
++				// If we have already hit the correct number of results then stop looping through helpers
++				if ( $limit - count( $allSearchResults ) <= 0 ) {
++					break;
++				}
++			}
++		}
+ 		return $allSearchResults;
+ 	}
+ 
