@@ -217,6 +217,8 @@ FROM mediawiki-runtime AS wikibase-cloud-143
 
 WORKDIR /var/www/html
 COPY runtime/etc/apache2/conf-available/mediawiki.conf /etc/apache2/conf-available/mediawiki.conf
+# Bake supplies cloud-143-dist as a named build context.
+# hadolint ignore=DL3022
 COPY --from=cloud-143-dist --chown=www-data:www-data / /var/www/html/w/
 RUN a2enmod rewrite; \
     a2enconf mediawiki; \
