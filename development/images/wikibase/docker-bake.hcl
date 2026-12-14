@@ -150,6 +150,26 @@ target "wikibase-cloud" {
   output   = [{ type = "docker" }]
 }
 
+# Match the upstream source and PHP inputs of Cloud's sha-a3ce3a6 image.
+target "wikibase-cloud-143" {
+  target = "wikibase-cloud-143"
+  args = {
+    # Docker parses the Composer stage's FROM even though this target skips it.
+    COMPOSER_IMAGE_URL  = "${COMPOSER_IMAGE.image}:${COMPOSER_IMAGE.tag}"
+    CLOUD_SOURCE_COMMIT = "a3ce3a6a154e1733abf40be6b55452605e3de9c6"
+    PHP_IMAGE_URL       = "php:8.3.37-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd"
+    APCU_VERSION        = "5.1.27"
+    PHP_REDIS_VERSION   = "5.3.4"
+  }
+  labels = {
+    "org.opencontainers.image.title"    = "Wikibase Cloud 1.43 compatibility POC"
+    "org.opencontainers.image.source"   = "https://github.com/wmde/wikibase-suite"
+    "org.opencontainers.image.version" = "1.43.13"
+  }
+  tags   = ["wikibase/wikibase-cloud:mw1.43.13-poc"]
+  output = [{ type = "docker" }]
+}
+
 group "default" {
   targets = ["wikibase"]
 }

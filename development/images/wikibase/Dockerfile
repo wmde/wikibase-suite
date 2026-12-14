@@ -6,7 +6,7 @@ ARG COMPOSER_IMAGE_PLATFORM=linux/amd64
 # ###########################################################################
 # Based on https://github.com/wikimedia/mediawiki-docker/blob/1161796f04d6a6bcbec9fb4c67a8ce7248392403/1.41/apache/Dockerfile
 # hadolint ignore=DL3006
-FROM ${PHP_IMAGE_URL} AS mediawiki
+FROM ${PHP_IMAGE_URL} AS mediawiki-runtime
 
 SHELL ["/bin/bash", "-exu", "-c"]
 
@@ -35,6 +35,8 @@ RUN apt-get update; \
     rm -rf /var/lib/apt/lists/*
 
 # Install the PHP extensions we need
+ARG APCU_VERSION=5.1.21
+ARG PHP_REDIS_VERSION=6.3.0
 # hadolint ignore=DL4006
 RUN savedAptMark="$(apt-mark showmanual)"; \
     \
@@ -54,7 +56,7 @@ RUN savedAptMark="$(apt-mark showmanual)"; \
         opcache \
         ; \
     \
-    pecl install APCu-5.1.21 redis-6.3.0; \
+    pecl install "APCu-${APCU_VERSION}" "redis-${PHP_REDIS_VERSION}"; \
         docker-php-ext-enable \
         apcu redis \
         ; \
@@ -64,7 +66,7 @@ RUN savedAptMark="$(apt-mark showmanual)"; \
     apt-mark auto '.*' > /dev/null; \
     apt-mark manual $savedAptMark; \
     ldd "$(php -r 'echo ini_get("extension_dir");')"/*.so \
-        | awk '/=>/ { print $3 }' \
+        | awk '/=>/ && $3 ~ /^\// && $3 !~ /^\/usr\/local\// { sub("^/(usr/)?", "", $3); print "*" $3 }' \
         | sort -u \
         | xargs -r dpkg-query -S \
         | cut -d: -f1 \
@@ -73,6 +75,8 @@ RUN savedAptMark="$(apt-mark showmanual)"; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*
+
+FROM mediawiki-runtime AS mediawiki
 
 # MediaWiki setup
 WORKDIR /var/www/html
@@ -204,6 +208,37 @@ RUN WBS_DOMAIN=maint php /var/www/html/maintenance/run.php rebuildLocalisationCa
         --no-database \
         --skip-message-purge \
         --no-progress
+
+# ###########################################################################
+# Compatibility build for the existing Cloud 1.43 deployment. The pinned Cloud
+# source already contains the assembled application, including its exact extension
+# and Composer versions, patches, and entrypoint shims.
+FROM mediawiki-runtime AS wikibase-cloud-143
+
+ARG CLOUD_SOURCE_COMMIT
+WORKDIR /var/www/html
+COPY runtime/etc/apache2/conf-available/mediawiki.conf /etc/apache2/conf-available/mediawiki.conf
+RUN install -d -o www-data -g www-data w; \
+    curl --fail --silent --show-error --retry 3 --location \
+        "https://codeload.github.com/wbstack/mediawiki/tar.gz/${CLOUD_SOURCE_COMMIT}" \
+        --output /tmp/wbstack-mediawiki.tar.gz; \
+    tar -xf /tmp/wbstack-mediawiki.tar.gz --wildcards --strip-components=2 -C w '*/dist/*'; \
+    rm /tmp/wbstack-mediawiki.tar.gz; \
+    chown -R www-data:www-data w; \
+    a2enmod rewrite; \
+    a2enconf mediawiki; \
+    docker-php-ext-install pcntl; \
+    printf '%s\n' \
+        'memory_limit=256M' \
+        'opcache.memory_consumption=128' \
+        'opcache.interned_strings_buffer=8' \
+        'opcache.max_accelerated_files=4000' \
+        'opcache.revalidate_freq=60' \
+        > /usr/local/etc/php/conf.d/wbstack.ini
+
+ARG LOCALIZATION_CACHE_THREAD_COUNT=1
+RUN WBS_DOMAIN=maint php w/maintenance/rebuildLocalisationCache.php \
+        --threads="${LOCALIZATION_CACHE_THREAD_COUNT}"
 
 # ###########################################################################
 # Suite-specific derivative and the default published Wikibase image. Keeping

@@ -50,3 +50,21 @@ After the one-shot `bootstrap` service completes, visit:
 The fixture creates fresh MediaWiki 1.46 schemas for two static tenants. It is
 for local POC use; its scope and remaining integration work are recorded in the
 ADR.
+
+## MediaWiki 1.43 compatibility build
+
+The separate `wikibase-cloud-143` target reuses the Suite PHP build and Apache
+configuration. It packages the assembled `dist/` tree from [the Cloud source
+revision behind `sha-a3ce3a6`](https://github.com/wbstack/mediawiki/tree/a3ce3a6a154e1733abf40be6b55452605e3de9c6).
+That tree carries MediaWiki 1.43.13, Cloud's pinned extensions and Composer
+dependencies, and its original settings and entrypoint shims at `/var/www/html/w`.
+The 1.43 build uses Cloud's PHP, APCu, and Redis versions.
+
+```sh
+(cd development/images/wikibase && docker buildx bake wikibase-cloud-143)
+```
+
+In the existing local Cloud release, use `wikibase/wikibase-cloud` with tag
+`mw1.43.13-poc` as the `mediawiki-143` image. Keep the Platform API on
+`mw1.43-wbs2` and retain the release's existing role configuration and services.
+Use a unique tag for subsequent cluster trials so the node pulls the new image.
