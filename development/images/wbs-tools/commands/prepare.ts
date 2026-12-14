@@ -7,6 +7,7 @@ export function registerPrepareCommand( install: Command ): void {
 		.requiredOption( '--target <path>' )
 		.option( '--repository <url>', 'WBS Git repository.', 'https://github.com/wmde/wikibase-suite.git' )
 		.option( '--ref <ref>', 'Branch, release tag, or commit.' )
-		.option( '--manifest-url <url>', 'Published installation manifest.' )
+		.option( '--source-branch <branch>', 'Upstream branch for the installed checkout.' )
+		.option( '--preview-tag <tag>', 'Moving GHCR tag for preview images.' )
 		.action( prepareRepository );
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Internal host boundary for the containerized WBS tools application.
+# Launch the checkout's containerized WBS Tools.
 
 # The initial tools container is the privileged installer/lifecycle controller.
 # Network-facing installer services are launched later without this socket.
@@ -16,14 +16,11 @@ prepare_wbs_tools_container_args() {
   local variable_name
   local variable_names=(
     COMPOSE_PROJECT_NAME
-    BUILD_CACHE_REGISTRY
     CERTBOT_IMAGE
     CERT_EMAIL
-    GITHUB_ACTIONS
     LAUNCH_TRIGGER_PATH
     SERVER_IP
-    WBS_BUILD_IMAGES
-    WBS_LOCAL_IMAGES
+    WBS_INSTALL_IMAGE_OVERRIDE
     WBS_STATE_DIR
     WBS_TOOLS_ENV_PASSTHROUGH
     WBS_TOOLS_IMAGE
@@ -31,7 +28,6 @@ prepare_wbs_tools_container_args() {
     WBS_INSTALLER_CONTAINER_NAME
     WBS_INSTALLER_PORT
     WBS_INSTALLER_WORKER_CONTAINER_NAME
-    WBS_DEV_IMAGE
   )
   # This is an explicit list of additional environment variable names, not values.
   # shellcheck disable=SC2206
@@ -71,7 +67,40 @@ ensure_wbs_tools_image() {
   fi
 }
 
-run_wbs_tools_command() {
+add_wbs_to_path() {
+  local bin_dir=/usr/local/bin
+  local launcher="$WBS_DIR/wbs"
+  local command_path
+  local added=false
+  command_path="$(type -P wbs || true)"
+
+  # Register the default root-owned Linux install as a system command.
+  if [[ -z "$command_path" && "$EUID" == 0 && ":${PATH:-}:" == *":$bin_dir:"* && "$(uname -s)" == Linux &&
+    "$WBS_DIR" == ~root/wikibase-suite && -O "$WBS_DIR" && ! -L "$WBS_DIR" && -x "$launcher" ]]; then
+    if run_args ln -sT -- "$launcher" "$bin_dir/wbs"; then
+      added=true
+    fi
+    command_path="$(type -P wbs || true)"
+  fi
+
+  if [[ "$command_path" -ef "$launcher" ]]; then
+    if [[ "$added" == true ]]; then
+      status "You can now type wbs from any directory on this server." "wbs_path_registered" >&2
+    fi
+    return
+  fi
+
+  local hint_file="$WBS_STATE_DIR/path-hint-shown"
+  if [[ "$INTERACTIVE" == true && ! -e "$hint_file" ]] &&
+    mkdir -p "$WBS_STATE_DIR" 2>/dev/null &&
+    (set -o noclobber; : > "$hint_file") 2>/dev/null; then
+    local quoted_launcher
+    printf -v quoted_launcher '%q' "$launcher"
+    status "Run $quoted_launcher, or run ./wbs from the Wikibase Suite directory." "wbs_path_unavailable" >&2
+  fi
+}
+
+run_wbs_tools() {
   local tty_flags=()
   if [[ -t 0 && -t 1 ]]; then
     tty_flags=(-it)
@@ -85,7 +114,7 @@ run_wbs_tools_command() {
     node /app/dist/wbs.js "$@"
 }
 
-# Installation alone may prepare host dependencies or build source images.
+# Installation alone may prepare host dependencies.
 # Other lifecycle commands only launch the already-selected tools image.
 prepare_install_runtime() {
   local docker_was_missing=false
@@ -109,37 +138,12 @@ prepare_install_runtime() {
   fi
 }
 
-prepare_source_tools_image() {
-  status "🕐 Building the WBS tools image from the selected source checkout..." "tools_build_started"
-  if ! run_args "$WBS_DIR/development/wbs-dev" build wbs-tools; then
-    status "⛔️ The WBS tools image build failed. Review $WBS_LOG_PATH or rerun with --debug." "tools_build_failed"
-    exit 1
-  fi
-  status "✅ The source checkout's WBS tools image is ready." "tools_build_ready"
-
-  export WBS_TOOLS_IMAGE="wikibase/wbs-tools:latest"
-  export WBS_TOOLS_SKIP_PULL=true
-  export WBS_BUILD_IMAGES=true
-  export WBS_LOCAL_IMAGES=true
-}
-
-prepare_install() {
-  local from_source=false
-  local argument
-  for argument in "$@"; do
-    if [[ "$argument" == --from-source ]]; then
-      from_source=true
-    fi
-  done
-
-  prepare_install_runtime
-  if [[ "$from_source" == true ]]; then
-    prepare_source_tools_image
-  fi
-}
-
 main() {
-  SCRIPTS_DIR="${SCRIPTS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+  local launcher="${BASH_SOURCE[0]}"
+  if [[ -L "$launcher" ]]; then
+    launcher="$(readlink -f "$launcher")"
+  fi
+  SCRIPTS_DIR="${SCRIPTS_DIR:-$(cd "$(dirname "$launcher")" && pwd)/scripts}"
   WBS_DIR="${WBS_DIR:-$(cd "$SCRIPTS_DIR/.." && pwd)}"
   export WBS_DIR SCRIPTS_DIR
   export WBS_STATE_DIR="${WBS_STATE_DIR:-$WBS_DIR/.wbs}"
@@ -154,7 +158,7 @@ main() {
   if [[ "${1:-}" == install ]]; then
     case "${2:-}" in
       configure|prepare|worker) ;;
-      *) prepare_install "${@:2}" ;;
+      *) prepare_install_runtime ;;
     esac
 
     case "${2:-}" in
@@ -170,8 +174,9 @@ main() {
         ;;
     esac
   fi
-  ensure_wbs_tools_image " For an unpublished source checkout, rerun wbs install with --from-source."
-  run_wbs_tools_command "$@"
+  ensure_wbs_tools_image " For a source checkout, run wbs-dev install to build and install locally."
+  add_wbs_to_path
+  run_wbs_tools "$@"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
