@@ -210,8 +210,8 @@ RUN WBS_DOMAIN=maint php /var/www/html/maintenance/run.php rebuildLocalisationCa
 # this final stage also preserves the Suite result for direct Docker builds.
 FROM wikibase AS wikibase-suite
 
-# Copy image-owned Suite runtime files into their final container paths.
-COPY runtime/var/www/html/extensions/WikibaseSuite/ /var/www/html/extensions/WikibaseSuite/
+# Package Suite's image-owned extensions in the Suite variant only.
+COPY runtime/var/www/html/extensions/ /var/www/html/extensions/
 
 RUN chmod 755 \
     /var/www/html/extensions/WikibaseSuite/setup/setup.sh \
