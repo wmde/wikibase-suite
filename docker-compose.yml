@@ -85,6 +85,8 @@ services:
       - elasticsearch-data:/usr/share/opensearch/data
     environment:
       discovery.type: single-node
+      # The MediaWiki 1.43 CirrusSearch indexer checks for Elasticsearch 7.10.
+      compatibility.override_main_response_version: "true"
       bootstrap.memory_lock: "true"
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
