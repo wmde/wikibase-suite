@@ -140,9 +140,9 @@ variable "CLOUD_SOURCE" {
   }
 }
 
-target "wikibase-cloud-143" {
+target "wikibase-cloud" {
   inherits = ["wikibase-base"]
-  target   = "wikibase-cloud-143"
+  target   = "wikibase-cloud"
   contexts = {
     cloud-source = "${CLOUD_SOURCE.repo}#${CLOUD_SOURCE.commit}"
   }

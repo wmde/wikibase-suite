@@ -189,7 +189,7 @@ RUN chmod o-w /var/www/html && \
 
 # ###########################################################################
 # Cloud uses the same built application, laid out at its existing /w path.
-FROM wikibase-runtime AS wikibase-cloud-143
+FROM wikibase-runtime AS wikibase-cloud
 
 COPY --from=composer --chown=www-data:www-data /var/www/html/ /var/www/html/w/
 # Bake supplies the WBStack source checkout as a named build context.

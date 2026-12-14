@@ -18,7 +18,7 @@ Composer resolves the merged package requirements during the Suite build.
 From the repository root:
 
 ```sh
-(cd development/images/wikibase && docker buildx bake wikibase wikibase-cloud-143)
+(cd development/images/wikibase && docker buildx bake wikibase wikibase-cloud)
 ```
 
 The standard `wbs-dev update wikibase` command refreshes MediaWiki on
