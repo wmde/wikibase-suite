@@ -68,3 +68,15 @@ In the existing local Cloud release, use `wikibase/wikibase-cloud` with tag
 `mw1.43.13-poc` as the `mediawiki-143` image. Keep the Platform API on
 `mw1.43-wbs2` and retain the release's existing role configuration and services.
 Use a unique tag for subsequent cluster trials so the node pulls the new image.
+
+On December 14, 2026, the ARM64 candidate passed the existing OrbStack Cloud
+release's alpha readiness probe after an image-only override. The API, backend
+and web pods could not schedule because the node had insufficient memory. The
+Platform API also had no ready backend endpoint. The original image settings
+were restored after the trial.
+
+A separate two-tenant Compose smoke test loaded the Platform API's original
+`mw1.43-wbs2` schema with tenant-specific table prefixes. Both tenants passed
+`wbstackInit` and served MediaWiki 1.43.13 with distinct site names. A
+tenant-scoped CLI edit appeared only on its target wiki. The fixture used a mock
+WikiInfo API.
