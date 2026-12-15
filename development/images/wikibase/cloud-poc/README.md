@@ -50,3 +50,15 @@ After the one-shot `bootstrap` service completes, visit:
 The fixture creates fresh MediaWiki 1.46 schemas for two static tenants. It is
 for local POC use; its scope and remaining integration work are recorded in the
 ADR.
+
+## Cloud integration tests
+
+Run `wbs-dev test wikibase-cloud` for the Cloud image's two-tenant smoke
+suite. The suite uses this Compose fixture with a mock Platform API and a
+separate backend role. It checks tenant-specific settings, CLI edit isolation,
+and administrator initialization through the backend. CI builds the Cloud
+image from the same commit as the Suite image.
+
+To reuse a locally built image, run `docker buildx bake wikibase-cloud` from
+`development/images/wikibase`, then run `wbs-dev test wikibase-cloud --skip-build`.
+The fixture also needs the local `wikibase/opensearch:latest` image.

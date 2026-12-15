@@ -18,42 +18,57 @@ x-wikibase-cloud-environment: &wikibase-cloud-environment
   MW_LOG_TO_STDERR: "yes"
   MW_ALLOWED_PROXY_CIDR: 172.16.0.0/12
 
+x-wikibase-cloud: &wikibase-cloud
+  image: ${WBS_TEST_IMAGE_REGISTRY:-wikibase}/wikibase-cloud:${WBS_TEST_IMAGE_TAG:-latest}
+  pull_policy: ${WBS_TEST_IMAGE_PULL_POLICY:-missing}
+  environment: *wikibase-cloud-environment
+
+x-wikibase-cloud-running: &wikibase-cloud-running
+  <<: *wikibase-cloud
+  depends_on:
+    bootstrap:
+      condition: service_completed_successfully
+    redis:
+      condition: service_started
+    opensearch:
+      condition: service_started
+  healthcheck:
+    test: [ "CMD", "curl", "--fail", "--silent", "http://localhost/w/health.php" ]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+
 services:
   wikibase:
-    image: wikibase/wikibase-cloud:latest
-    depends_on:
-      bootstrap:
-        condition: service_completed_successfully
-      redis:
-        condition: service_started
-      opensearch:
-        condition: service_started
+    <<: *wikibase-cloud-running
     ports:
       - "5440:80"
-    environment: *wikibase-cloud-environment
     networks:
       default:
         aliases:
           - cloud1.wikibase.test
           - cloud2.wikibase.test
 
+  backend:
+    <<: *wikibase-cloud-running
+    profiles: [backend]
+
   bootstrap:
-    image: wikibase/wikibase-cloud:latest
+    <<: *wikibase-cloud
     depends_on:
       mysql:
         condition: service_healthy
       api:
         condition: service_started
-    environment: *wikibase-cloud-environment
     volumes:
-      - ./bootstrap.sh:/bootstrap.sh:ro
+      - ${WBS_CLOUD_FIXTURE_DIR:-.}/bootstrap.sh:/bootstrap.sh:ro
     command: [ "bash", "/bootstrap.sh" ]
 
   api:
     image: php:8.3-cli
     command: [ "php", "-S", "0.0.0.0:80", "/app/router.php" ]
     volumes:
-      - ./fake-api:/app:ro
+      - ${WBS_CLOUD_FIXTURE_DIR:-.}/fake-api:/app:ro
     networks:
       default:
         aliases:
@@ -65,7 +80,7 @@ services:
       MARIADB_ROOT_PASSWORD: cloud-root-password
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+      - ${WBS_CLOUD_FIXTURE_DIR:-.}/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
       interval: 5s
@@ -84,7 +99,8 @@ services:
           - redis.svc
 
   opensearch:
-    image: wikibase/opensearch:latest
+    image: ${WBS_TEST_IMAGE_REGISTRY:-wikibase}/opensearch:${WBS_TEST_IMAGE_TAG:-latest}
+    pull_policy: ${WBS_TEST_IMAGE_PULL_POLICY:-missing}
     environment:
       discovery.type: single-node
       DISABLE_INSTALL_DEMO_CONFIG: "true"

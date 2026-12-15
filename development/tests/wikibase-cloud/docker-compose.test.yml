@@ -1,0 +1,26 @@
+services:
+  wikibase:
+    ports: !reset []
+    environment:
+      MW_LOCAL_HOST_PORT: "80"
+      WBSTACK_LOAD_MW_INTERNAL: "no"
+    networks:
+      runner:
+        aliases:
+          - cloud1.wikibase.test
+          - cloud2.wikibase.test
+
+  backend:
+    environment:
+      MW_LOCAL_HOST_PORT: "80"
+
+  browser:
+    image: ${TEST_BROWSER_IMAGE_URL}
+    shm_size: 2g
+    networks:
+      - runner
+
+networks:
+  runner:
+    name: wbs-dev
+    external: true

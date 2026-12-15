@@ -76,22 +76,32 @@ export async function release(
 	if (!options.publish) {
 		console.log(`Building the test stack at ${staging}/<image>:${imageTag}`);
 		// Every suite needs its supporting images, even when releasing one image.
+		const integrationSuites = discoverSuiteNames(context);
 		for (const image of discoverImageNames(context)) {
-			await buildImages(
-				[image],
-				[
-					...bakeArgs,
-					'--push',
-					'--provenance=false',
-					`--platform=${platforms.join(',')}`,
+			const buildArgs = [
+				...bakeArgs,
+				'--push',
+				'--provenance=false',
+				`--platform=${platforms.join(',')}`,
+				'--set',
+				`${image}.tags=${staging}/${image}:${imageTag}`
+			];
+			if (image === 'wikibase' && integrationSuites.includes('wikibase-cloud')) {
+				buildArgs.push(
+					'wikibase-cloud',
 					'--set',
-					`${image}.tags=${staging}/${image}:${imageTag}`
-				],
-				context
-			);
+					'wikibase-cloud.output=type=registry',
+					'--set',
+					`wikibase-cloud.tags=${staging}/wikibase-cloud:${imageTag}`
+				);
+				for (const [index, platform] of platforms.entries()) {
+					buildArgs.push('--set', `wikibase-cloud.platform${index ? '+' : ''}=${platform}`);
+				}
+			}
+			await buildImages([image], buildArgs, context);
 		}
 		for (const [index, platform] of platforms.entries()) {
-			const suites = index === 0 ? ['all'] : discoverSuiteNames(context);
+			const suites = index === 0 ? ['all'] : integrationSuites;
 			run(
 				'pnpm',
 				['exec', 'tsx', 'wbs-dev.ts', 'test', ...suites, '--skip-build'],

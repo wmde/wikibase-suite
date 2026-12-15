@@ -151,6 +151,14 @@ jobs:
             --platform="linux/$ARCHITECTURE" \
             --set "$IMAGE_NAME.tags=$CI_IMAGE_REGISTRY/$IMAGE_NAME:$IMAGE_TAG-$ARCHITECTURE"
           )
+          if [[ "$IMAGE_NAME" == wikibase ]]; then
+            build_args+=(
+              wikibase-cloud
+              --set "wikibase-cloud.platform=linux/$ARCHITECTURE"
+              --set "wikibase-cloud.output=type=registry"
+              --set "wikibase-cloud.tags=$CI_IMAGE_REGISTRY/wikibase-cloud:$IMAGE_TAG-$ARCHITECTURE"
+            )
+          fi
           ./wbs-dev build "${build_args[@]}"
         working-directory: development
 
