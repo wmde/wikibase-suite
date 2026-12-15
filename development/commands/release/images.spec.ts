@@ -18,7 +18,7 @@ const fixtures: string[] = [];
 const sourceDigest = `sha256:${'a'.repeat(64)}`;
 
 // Real CLI and Git repositories; only Docker, builds and test execution are faked.
-function fixture() {
+function fixture( extraSuites: string[] = [] ) {
 	const root = mkdtempSync(join(tmpdir(), 'wbs-release-pipeline-'));
 	fixtures.push(root);
 	const checkout = join(root, 'checkout');
@@ -52,6 +52,8 @@ function fixture() {
 			`variable "IMAGE_VERSION" { default = "1.0.0" }\n`
 		);
 		writeFileSync(join(image, 'CHANGELOG.md'), '# 1.0.0\n\n- Release.\n');
+	}
+	for (const name of ['wikibase', 'quickstatements', ...extraSuites]) {
 		const suite = join(development, 'tests', name);
 		mkdirSync(suite, { recursive: true });
 		writeFileSync(join(suite, `${name}.conf.ts`), '');
@@ -206,8 +208,8 @@ describe('release pipeline', function () {
 		);
 	});
 
-	it('tests each requested architecture, publishes only selected images, and uses custom registry namespaces', () => {
-		const f = fixture();
+	it('stages the Cloud test image on each architecture and publishes only the selected Suite image', () => {
+		const f = fixture(['wikibase-cloud']);
 		const result = f.cli([
 			'wikibase',
 			'--registry',
@@ -224,7 +226,23 @@ describe('release pipeline', function () {
 			['linux/amd64', 'linux/arm64']
 		);
 		assert.equal(tests[1].args.includes('all'), false);
+		assert.ok(tests[1].args.includes('wikibase-cloud'));
 		assert.equal(tests[0].registry, 'registry.example/builds');
+		const wikibaseBuild = f.state().events.find(
+			(e) => e.tool === 'image.sh' && e.args[0] === 'wikibase'
+		);
+		assert.ok(wikibaseBuild);
+		assert.deepEqual(wikibaseBuild.args.slice(-9), [
+			'wikibase-cloud',
+			'--set',
+			'wikibase-cloud.output=type=registry',
+			'--set',
+			`wikibase-cloud.tags=registry.example/builds/wikibase-cloud:${tests[0].tag}`,
+			'--set',
+			'wikibase-cloud.platform=linux/amd64',
+			'--set',
+			'wikibase-cloud.platform+=linux/arm64'
+		]);
 		assert.deepEqual(Object.keys(f.state().published).sort(), [
 			'registry.example/releases/wikibase:1',
 			'registry.example/releases/wikibase:1.0.0'

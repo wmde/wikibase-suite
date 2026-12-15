@@ -37,7 +37,23 @@ Keep the Platform API on `mw1.43-wbs2` and use the existing roles, probes,
 service names and tenant routing. Use a fresh image tag for subsequent trials
 when the cluster uses `IfNotPresent`.
 
-The earlier [assembled-tree trial](https://github.com/wmde/wikibase-suite/blob/a3df1918/development/images/wikibase/cloud-poc/README.md)
-and the [MediaWiki 1.46 POC](https://github.com/wmde/wikibase-suite/pull/973) are
-separate baselines. The checked-in Compose fixture and Kubernetes notes from
-that POC describe the 1.46 variant.
+## Cloud integration tests
+
+Run `wbs-dev test wikibase-cloud` for the same smoke assertions as the 1.46
+POC. This branch's Compose fixture imports the stock `mw1.43-wbs2` pool
+schema for two tenants before creating their fixture accounts. The schema
+archive contains the unmodified SQL template from the pinned WBStack API
+revision. [Schema source](https://github.com/wbstack/api/blob/fd5d19160738e5be2b3709c618145899408a6052/database/mw/new/mw1.43-wbs2.sql)
+
+The fixture uses a mock Platform API and separates the public and backend
+roles. The tests verify tenant-specific settings, CLI edit isolation, and
+administrator initialization through the backend. CI builds the Cloud image
+from the same commit as the Suite image.
+
+To reuse a locally built image, tag it `wikibase/wikibase-cloud:latest`, then
+run `wbs-dev test wikibase-cloud --skip-build`. The fixture also needs the
+local `wikibase/opensearch:latest` image.
+
+The Kubernetes notes in this directory record the 1.46 rehearsal. The
+[earlier assembled-tree trial](https://github.com/wmde/wikibase-suite/blob/a3df1918/development/images/wikibase/cloud-poc/README.md)
+remains available as a 1.43 compatibility baseline.
