@@ -53,14 +53,14 @@ function prepareWdioOptions( options: TestOptions ): WdioOptions {
 	return wdioOptions;
 }
 
-async function buildImages( context: RepositoryContext ): Promise<void> {
+async function buildImages( context: RepositoryContext, targets: string[] ): Promise<void> {
 	console.log( '🏗️ Building images...' );
 	await new Promise<void>( ( resolveBuild, rejectBuild ) => {
 		const outputLimit = 2 * 1024 * 1024;
 		let buildOutput = '';
 		const child = spawn(
 			'pnpm',
-			[ 'exec', 'tsx', 'wbs-dev.ts', 'build', 'all' ],
+			[ 'exec', 'tsx', 'wbs-dev.ts', 'build', ...targets ],
 			{
 				cwd: context.developmentRoot,
 				env: process.env,
@@ -124,10 +124,14 @@ export async function runIntegrationSuites(
 	) {
 		throw new Error( '--setup cannot be combined with --spec or --watch.' );
 	}
-	if ( options.setup ) {
-		if ( !options.skipBuild ) {
-			await buildImages( context );
+	if ( !options.skipBuild ) {
+		const includesCloud = suiteNames.includes( 'wikibase-cloud' );
+		await buildImages( context, includesCloud && suiteNames.length === 1 ? [ 'opensearch' ] : [ 'all' ] );
+		if ( includesCloud ) {
+			await buildImages( context, [ 'wikibase', '--load', 'wikibase-cloud' ] );
 		}
+	}
+	if ( options.setup ) {
 		const configUrl = pathToFileURL(
 			suiteConfigPath( context, suiteNames[ 0 ] )
 		).href;
@@ -144,10 +148,6 @@ export async function runIntegrationSuites(
 			testEnv.releaseExitListener();
 		}
 		return;
-	}
-
-	if ( !options.skipBuild ) {
-		await buildImages( context );
 	}
 
 	if ( suiteNames.length > 1 ) {

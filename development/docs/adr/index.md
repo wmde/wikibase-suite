@@ -35,3 +35,4 @@ Current ADRs include:
 - [23 - release preflight checks](0023-release-preflight.md)
 - [24 - WBS upgrade command](0024-wbs-upgrade-command.md)
 - [25 - ontology presets](0025-ontology-presets.md)
+- [26 - shared Wikibase application image for Suite and Cloud](0026-shared-wikibase-application-image.md)

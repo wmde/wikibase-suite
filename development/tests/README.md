@@ -10,6 +10,7 @@ Run the fast development-tooling tests and browser-based integration suites thro
 | `wikibase` | Integration | Core Wikibase repository behavior; runs up to three WDIO workers. |
 | `upgrade` | Integration | Upgrades from earlier Wikibase Suite configuration and data layouts. |
 | `wikibase-extensions` | Integration | Bundled MediaWiki and Wikibase extensions; runs up to three WDIO workers. |
+| `wikibase-cloud` | Integration | Cloud image tenant routing and settings, CLI isolation, and backend initialization with a mock Platform API. |
 | `wikibase-client` | Integration | Repository/client federation and change dispatch. |
 | `wdqs` | Integration | WDQS, its updater, and the WDQS frontend through the `wdqs` and `wdqs-frontend` Compose profiles. |
 | `quickstatements` | Integration | QuickStatements through the `quickstatements` Compose profile. |
