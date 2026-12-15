@@ -12,11 +12,7 @@ class SpecialOntologyPresets extends SpecialPage {
 	private const FLASH_SESSION_KEY = 'WikibaseOntologyPresetsCompletion';
 
 	public function __construct() {
-		parent::__construct( 'OntologyPresets' );
-	}
-
-	public function getRestriction(): string {
-		return 'applyontologypresets';
+		parent::__construct( 'OntologyPresets', 'applyontologypresets' );
 	}
 
 	public function execute( $subPage ): void {

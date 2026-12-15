@@ -34,10 +34,10 @@ variable "MEDIAWIKI" {
   default = {
     # To select a new MediaWiki release line, change only this ref, then run wbs-dev update wikibase.
     # The updater reads the version from that branch's source and pins its commit.
-    ref           = "refs/heads/REL1_46"
+    ref           = "refs/heads/REL1_43"
     repo          = "https://github.com/wikimedia/mediawiki.git"
-    commit        = "5b13bf6feef30a6876a5dfcd4219e569142b4088"
-    version       = "1.46.2"
+    commit        = "37ac383217fe68d35638150362e70f6b510086d4"
+    version       = "1.43.13"
     release_notes = "https://phabricator.wikimedia.org/source/mediawiki/browse/{branch}/RELEASE-NOTES-{line}"
   }
 }
@@ -60,7 +60,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.37-apache-bookworm"
+    tag    = "8.3.37-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }
@@ -80,6 +80,8 @@ target "wikibase-base" {
     MEDIAWIKI_COMMIT       = MEDIAWIKI.commit
     COMPOSER_IMAGE_URL     = "${COMPOSER_IMAGE.image}:${COMPOSER_IMAGE.tag}"
     COMPOSER_IMAGE_PLATFORM = COMPOSER_IMAGE.platform
+    APCU_VERSION           = "5.1.27"
+    PHP_REDIS_VERSION      = "5.3.4"
     PHP_IMAGE_URL          = "${PHP_IMAGE.image}:${PHP_IMAGE.tag}"
   }
 
@@ -129,25 +131,28 @@ target "wikibase-release" {
   ]))
 }
 
-# Local proof-of-concept Cloud derivative. It intentionally has separate tags
-# and is not part of the default group or release targets.
-target "wikibase-cloud-base" {
-  inherits = ["wikibase-base"]
-  target   = "wikibase-cloud"
-
-  labels = {
-    "org.opencontainers.image.title"       = "Wikibase Cloud image proof of concept"
-    "org.opencontainers.image.description" = "Wikibase image with Cloud-specific runtime integration"
-    "org.opencontainers.image.version"     = IMAGE_VERSION
-    "org.opencontainers.image.source"      = "https://github.com/wmde/wikibase-suite"
-    "org.opencontainers.image.licenses"    = "GPL-2.0-or-later"
+# Only Cloud's product-owned settings and entrypoint shim script come from WBStack.
+# Choose a commit from the designated Cloud source branch for a reproducible build.
+variable "CLOUD_SOURCE" {
+  default = {
+    repo   = "https://github.com/wbstack/mediawiki.git"
+    commit = "a3ce3a6a154e1733abf40be6b55452605e3de9c6"
   }
 }
 
 target "wikibase-cloud" {
-  inherits = ["wikibase-cloud-base"]
-  tags     = ["wikibase/wikibase-cloud:latest"]
-  output   = [{ type = "docker" }]
+  inherits = ["wikibase-base"]
+  target   = "wikibase-cloud"
+  contexts = {
+    cloud-source = "${CLOUD_SOURCE.repo}#${CLOUD_SOURCE.commit}"
+  }
+  labels = {
+    "org.opencontainers.image.title"       = "Wikibase Cloud compatibility POC"
+    "org.opencontainers.image.description" = "Suite-built Wikibase with Cloud configuration"
+    "org.opencontainers.image.version"     = MEDIAWIKI.version
+  }
+  tags   = ["wikibase/wikibase-cloud:mw${MEDIAWIKI.version}-poc"]
+  output = [{ type = "docker" }]
 }
 
 group "default" {

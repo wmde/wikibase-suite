@@ -1,0 +1,28 @@
+From e17892e26e1430b7b7520b9f904163a81c404307 Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Thu, 25 Jun 2026 07:27:37 +0000
+Subject: [PATCH] Prevent stale ResourceLoader cache
+
+Bug: T429998
+Change-Id: I25f5aed3972c29b0d8168b37d08214041296db13
+---
+
+diff --git a/src/MediaWiki/Config/LexemeLanguageCodePropertyIdConfig.php b/src/MediaWiki/Config/LexemeLanguageCodePropertyIdConfig.php
+index 5e0db38..c19e578 100644
+--- a/src/MediaWiki/Config/LexemeLanguageCodePropertyIdConfig.php
++++ b/src/MediaWiki/Config/LexemeLanguageCodePropertyIdConfig.php
+@@ -23,4 +23,14 @@
+ 		] ) . ');';
+ 	}
+ 
++	/**
++	 * @inheritDoc
++	 */
++	public function getDefinitionSummary( RL\Context $context ) {
++		$summary = parent::getDefinitionSummary( $context );
++		$summary[] = [
++			'LexemeLanguageCodePropertyId' => $this->getConfig()->get( 'LexemeLanguageCodePropertyId' ),
++		];
++		return $summary;
++	}
+ }

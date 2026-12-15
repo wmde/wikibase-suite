@@ -128,7 +128,13 @@ export async function runIntegrationSuites(
 		const includesCloud = suiteNames.includes( 'wikibase-cloud' );
 		await buildImages( context, includesCloud && suiteNames.length === 1 ? [ 'opensearch' ] : [ 'all' ] );
 		if ( includesCloud ) {
-			await buildImages( context, [ 'wikibase', '--load', 'wikibase-cloud' ] );
+			await buildImages( context, [
+				'wikibase',
+				'--load',
+				'wikibase-cloud',
+				'--set',
+				'wikibase-cloud.tags=wikibase/wikibase-cloud:latest'
+			] );
 		}
 	}
 	if ( options.setup ) {

@@ -1,0 +1,112 @@
+From eec34b6c8318d295951af33dcd998bfefd0d5ae3 Mon Sep 17 00:00:00 2001
+From: Andrew Kostka <andrew.kostka@wikimedia.de>
+Date: Tue, 22 Aug 2023 13:25:51 +0000
+Subject: [PATCH] Fallback to EntityTermSearchHelper when no results are found
+
+Backport for Wikibase Cloud.
+
+Bug: T335105
+Change-Id: I00b1efb9b7b839fcfea84f0ab556ae317a05c47d
+---
+
+diff --git a/WikibaseSearch.entitytypes.php b/WikibaseSearch.entitytypes.php
+index c96c977..7c42cbc 100644
+--- a/WikibaseSearch.entitytypes.php
++++ b/WikibaseSearch.entitytypes.php
+@@ -6,12 +6,16 @@
+ 
+ use MediaWiki\MediaWikiServices;
+ use MediaWiki\Request\WebRequest;
++use Wikibase\DataModel\Entity\Item;
++use Wikibase\DataModel\Entity\Property;
+ use Wikibase\DataModel\Services\Lookup\InProcessCachingDataTypeLookup;
+ use Wikibase\Lib\EntityTypeDefinitions as Def;
++use Wikibase\Lib\Interactors\MatchingTermsLookupSearchInteractor;
+ use Wikibase\Lib\SettingsArray;
+ use Wikibase\Lib\Store\LanguageFallbackLabelDescriptionLookup;
+ use Wikibase\Repo\Api\CombinedEntitySearchHelper;
+ use Wikibase\Repo\Api\EntityIdSearchHelper;
++use Wikibase\Repo\Api\EntityTermSearchHelper;
+ use Wikibase\Repo\WikibaseRepo;
+ use Wikibase\Search\Elastic\EntitySearchElastic;
+ use Wikibase\Search\Elastic\Fields\DescriptionsProviderFieldDefinitions;
+@@ -25,6 +29,7 @@
+ 		Def::ENTITY_SEARCH_CALLBACK => static function ( WebRequest $request ) {
+ 			$entityIdParser = WikibaseRepo::getEntityIdParser();
+ 			$languageFallbackChainFactory = WikibaseRepo::getLanguageFallbackChainFactory();
++			$userLanguage = WikibaseRepo::getUserLanguage();
+ 
+ 			return new CombinedEntitySearchHelper(
+ 				[
+@@ -33,17 +38,29 @@
+ 						$entityIdParser,
+ 						new LanguageFallbackLabelDescriptionLookup(
+ 							WikibaseRepo::getTermLookup(),
+-							$languageFallbackChainFactory->newFromLanguage( WikibaseRepo::getUserLanguage() )
++							$languageFallbackChainFactory->newFromLanguage( $userLanguage )
+ 						),
+ 						WikibaseRepo::getEnabledEntityTypes()
+ 					),
+ 					new EntitySearchElastic(
+ 						$languageFallbackChainFactory,
+ 						$entityIdParser,
+-						WikibaseRepo::getUserLanguage(),
++						$userLanguage,
+ 						WikibaseRepo::getContentModelMappings(),
+ 						$request
+ 					)
++				], [
++					new EntityTermSearchHelper(
++						new MatchingTermsLookupSearchInteractor(
++							WikibaseRepo::getMatchingTermsLookupFactory()->getLookupForSource(
++								WikibaseRepo::getEntitySourceDefinitions()
++									->getDatabaseSourceForEntityType( Item::ENTITY_TYPE )
++							),
++							$languageFallbackChainFactory,
++							WikibaseRepo::getPrefetchingTermLookup(),
++							$userLanguage->getCode()
++						)
++					)
+ 				]
+ 			);
+ 		},
+@@ -82,6 +99,7 @@
+ 		Def::ENTITY_SEARCH_CALLBACK => static function ( WebRequest $request ) {
+ 			$entityIdParser = WikibaseRepo::getEntityIdParser();
+ 			$languageFallbackChainFactory = WikibaseRepo::getLanguageFallbackChainFactory();
++			$userLanguage = WikibaseRepo::getUserLanguage();
+ 
+ 			return new \Wikibase\Repo\Api\PropertyDataTypeSearchHelper(
+ 				new CombinedEntitySearchHelper(
+@@ -91,17 +109,29 @@
+ 							$entityIdParser,
+ 							new LanguageFallbackLabelDescriptionLookup(
+ 								WikibaseRepo::getTermLookup(),
+-								$languageFallbackChainFactory->newFromLanguage( WikibaseRepo::getUserLanguage() )
++								$languageFallbackChainFactory->newFromLanguage( $userLanguage )
+ 							),
+ 							WikibaseRepo::getEnabledEntityTypes()
+ 						),
+ 						new EntitySearchElastic(
+ 							$languageFallbackChainFactory,
+ 							$entityIdParser,
+-							WikibaseRepo::getUserLanguage(),
++							$userLanguage,
+ 							WikibaseRepo::getContentModelMappings(),
+ 							$request
+ 						)
++					], [
++						new EntityTermSearchHelper(
++							new MatchingTermsLookupSearchInteractor(
++								WikibaseRepo::getMatchingTermsLookupFactory()->getLookupForSource(
++									WikibaseRepo::getEntitySourceDefinitions()
++										->getDatabaseSourceForEntityType( Property::ENTITY_TYPE )
++								),
++								$languageFallbackChainFactory,
++								WikibaseRepo::getPrefetchingTermLookup(),
++								$userLanguage->getCode()
++							)
++						)
+ 					]
+ 				),
+ 				WikibaseRepo::getPropertyDataTypeLookup()

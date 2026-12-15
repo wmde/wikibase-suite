@@ -51,17 +51,36 @@ set_installation_phase() {
     mv "$installation_state_file.tmp" "$installation_state_file"
 }
 
+install_core_tables() (
+    # MediaWiki 1.43 writes its own LocalSettings.php. Use a disposable path
+    # so the installer can initialize the database without replacing Suite settings.
+    install_config_directory=$(mktemp -d)
+    trap 'rm -f "$install_config_directory/LocalSettings.php"; rmdir "$install_config_directory"' EXIT
+
+    MW_CONFIG_FILE="$install_config_directory/LocalSettings.php" \
+        php /var/www/html/maintenance/run.php install \
+            --confpath "$install_config_directory" \
+            --server "$MW_WG_SERVER" \
+            --scriptpath /w \
+            --lang "$MW_WG_LANGUAGE_CODE" \
+            --dbserver "$DB_SERVER" \
+            --dbname "$DB_NAME" \
+            --dbuser "$DB_USER" \
+            --dbpass "$DB_PASS" \
+            --pass "$MW_ADMIN_PASS" \
+            "$MW_WG_SITENAME" "$MW_ADMIN_NAME"
+)
+
 resume_fresh_installation() {
     current_phase=$(cat "$installation_state_file")
 
     if [ "$current_phase" = configured ]; then
-        php /var/www/html/maintenance/run.php installPreConfigured
+        install_core_tables
         set_installation_phase database-installed
         current_phase=database-installed
     fi
     if [ "$current_phase" = database-installed ]; then
-        # installPreConfigured creates the core and extension tables, but a
-        # normal update is still needed for extensions using a virtual domain.
+        # Install the extension tables using Suite's actual settings.
         php /var/www/html/maintenance/run.php update --quick
         set_installation_phase database-updated
         current_phase=database-updated
@@ -72,9 +91,10 @@ resume_fresh_installation() {
             --sysop \
             --bureaucrat \
             --interface-admin \
-            --email "$MW_ADMIN_EMAIL" \
             "$MW_ADMIN_NAME" \
             "$MW_ADMIN_PASS"
+        php /var/www/html/maintenance/run.php resetUserEmail \
+            --no-reset-password "$MW_ADMIN_NAME" "$MW_ADMIN_EMAIL"
         set_installation_phase administrator-created
         current_phase=administrator-created
     fi

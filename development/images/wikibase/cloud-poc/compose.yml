@@ -105,6 +105,7 @@ services:
       discovery.type: single-node
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       DISABLE_SECURITY_PLUGIN: "true"
+      compatibility.override_main_response_version: "true"
       OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
     networks:
       default:
