@@ -177,45 +177,20 @@ ENV MW_WG_SITENAME=wikibase \
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["web"]
 
-FROM wikibase-runtime AS wikibase
+FROM wikibase-runtime AS wikibase-application
 
-COPY --from=composer --chown=nobody:nogroup /var/www/html /var/www/html
+# Bake selects the application path and ownership for the consuming image.
+ARG WIKIBASE_APP_PATH=/var/www/html
+ARG WIKIBASE_APP_OWNER=nobody:nogroup
+COPY --from=composer --chown=${WIKIBASE_APP_OWNER} /var/www/html/ ${WIKIBASE_APP_PATH}/
+
+FROM wikibase-application AS wikibase
 
 # Preserve Suite's application layout and make the upload directory writable.
 RUN chmod o-w /var/www/html && \
     ln -s /var/www/html/ /var/www/html/w && \
     install -d -o www-data -g www-data /var/log/mediawiki && \
     chown www-data /var/www/html/images -R
-
-# ###########################################################################
-# Cloud uses the same built application, laid out at its existing /w path.
-FROM wikibase-runtime AS wikibase-cloud
-
-COPY --from=composer --chown=www-data:www-data /var/www/html/ /var/www/html/w/
-# Bake supplies the WBStack source checkout as a named build context.
-# hadolint ignore=DL3022
-COPY --from=cloud-source --chown=www-data:www-data /dist-persist/LocalSettings.php /dist-persist/health.php /dist-persist/robots.txt /var/www/html/w/
-# hadolint ignore=DL3022
-COPY --from=cloud-source --chown=www-data:www-data /dist-persist/resources/ /var/www/html/w/resources/
-# hadolint ignore=DL3022
-COPY --from=cloud-source --chown=www-data:www-data /dist-persist/wbstack/ /var/www/html/w/wbstack/
-# hadolint ignore=DL3022
-COPY --from=cloud-source /sync/05-entrypoint-overrides.php /tmp/wbstack/sync/
-RUN docker-php-ext-install pcntl; \
-    ln -s /var/www/html/w /tmp/wbstack/dist; \
-    php /tmp/wbstack/sync/05-entrypoint-overrides.php; \
-    rm -r /tmp/wbstack; \
-    printf '%s\n' \
-        'memory_limit=256M' \
-        'opcache.memory_consumption=128' \
-        'opcache.interned_strings_buffer=8' \
-        'opcache.max_accelerated_files=4000' \
-        'opcache.revalidate_freq=60' \
-        > /usr/local/etc/php/conf.d/wbstack.ini
-
-ARG LOCALIZATION_CACHE_THREAD_COUNT=1
-RUN WBS_DOMAIN=maint php w/maintenance/rebuildLocalisationCache.php \
-        --threads="${LOCALIZATION_CACHE_THREAD_COUNT}"
 
 # ###########################################################################
 # Suite-specific derivative and the default published Wikibase image. Keeping

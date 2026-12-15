@@ -140,16 +140,37 @@ variable "CLOUD_SOURCE" {
   }
 }
 
+# Bake solves the linked base as a separate target, so select its platforms
+# together with the Cloud image's platforms.
+variable "CLOUD_PLATFORMS" {
+  type    = list(string)
+  default = []
+}
+
+# Set Cloud's application layout when packaging the shared build.
+target "wikibase-cloud-base" {
+  inherits  = ["wikibase-base"]
+  target    = "wikibase-application"
+  platforms = CLOUD_PLATFORMS
+  args = {
+    WIKIBASE_APP_PATH  = "/var/www/html/w"
+    WIKIBASE_APP_OWNER = "www-data:www-data"
+  }
+}
+
 target "wikibase-cloud" {
-  inherits = ["wikibase-base"]
-  target   = "wikibase-cloud"
+  context   = "../wikibase-cloud"
+  platforms = CLOUD_PLATFORMS
   contexts = {
-    cloud-source = "${CLOUD_SOURCE.repo}#${CLOUD_SOURCE.commit}"
+    wikibase-application = "target:wikibase-cloud-base"
+    cloud-source         = "${CLOUD_SOURCE.repo}#${CLOUD_SOURCE.commit}"
   }
   labels = {
     "org.opencontainers.image.title"       = "Wikibase Cloud compatibility POC"
     "org.opencontainers.image.description" = "Suite-built Wikibase with Cloud configuration"
     "org.opencontainers.image.version"     = MEDIAWIKI.version
+    "org.opencontainers.image.source"      = "https://github.com/wmde/wikibase-suite"
+    "org.opencontainers.image.licenses"    = "GPL-2.0-or-later"
   }
   tags   = ["wikibase/wikibase-cloud:mw${MEDIAWIKI.version}-poc"]
   output = [{ type = "docker" }]
