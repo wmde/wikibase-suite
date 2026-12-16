@@ -79,7 +79,7 @@ else
     python3 -m black --diff --quiet --check
 fi
 
-echo "ℹ️ Running shellcheck on *.sh files"
+echo "ℹ️ Running shellcheck on shell scripts"
 find "$path" \
   -type d \( \
     -name node_modules \
@@ -87,7 +87,7 @@ find "$path" \
     -o -path "$path/config/extensions" \
   \) \
   -prune -o \
-  -type f -name "*.sh" -print0 | xargs -0 -r shellcheck -x
+  -type f \( -name '*.sh' -o -name wbs \) -print0 | xargs -0 -r shellcheck -x
 
 echo "ℹ️ Running hadolint on all Dockerfiles"
 find "$path" -type d \( -name node_modules -o -name .git \) -prune -o -type f -name Dockerfile -print0 | xargs -0 -r \

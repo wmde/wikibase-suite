@@ -13,7 +13,6 @@ export type ConfigureOptions = {
 	local: boolean;
 	debug: boolean;
 	configurationOnly?: boolean;
-	build?: boolean;
 };
 
 export type ConfigureResult = {
@@ -83,8 +82,7 @@ export async function configure( options: ConfigureOptions ): Promise<ConfigureR
 		await launchWebInstaller( {
 			configurationOnly: options.configurationOnly === true,
 			local: options.local,
-			debug: options.debug,
-			build: options.build === true
+			debug: options.debug
 		} );
 		return { generatedPasswords: { admin: false, database: false } };
 	}

@@ -8,7 +8,7 @@ variable "IMAGE_NAME" {
 }
 
 variable "IMAGE_VERSION" {
-  default = "8.2.0"
+  default = "8.3.0"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", IMAGE_VERSION))
@@ -32,8 +32,12 @@ variable "TAGS" {
 
 variable "MEDIAWIKI" {
   default = {
+    # To select a new MediaWiki release line, change only this ref, then run wbs-dev update wikibase.
+    # The updater reads the version from that branch's source and pins its commit.
+    ref           = "refs/heads/REL1_46"
+    repo          = "https://github.com/wikimedia/mediawiki.git"
+    commit        = "5b13bf6feef30a6876a5dfcd4219e569142b4088"
     version       = "1.46.2"
-    source        = "https://releases.wikimedia.org/mediawiki/"
     release_notes = "https://phabricator.wikimedia.org/source/mediawiki/browse/{branch}/RELEASE-NOTES-{line}"
   }
 }
@@ -56,7 +60,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.23-apache-bookworm"
+    tag    = "8.3.37-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }
@@ -70,7 +74,8 @@ function "image_tags" {
 target "wikibase-base" {
   args = {
     WIKIBASE_IMAGE_VERSION = IMAGE_VERSION
-    MEDIAWIKI_VERSION      = MEDIAWIKI.version
+    MEDIAWIKI_REPO         = MEDIAWIKI.repo
+    MEDIAWIKI_COMMIT       = MEDIAWIKI.commit
     COMPOSER_IMAGE_URL     = "${COMPOSER_IMAGE.image}:${COMPOSER_IMAGE.tag}"
     COMPOSER_IMAGE_PLATFORM = COMPOSER_IMAGE.platform
     PHP_IMAGE_URL          = "${PHP_IMAGE.image}:${PHP_IMAGE.tag}"
@@ -93,15 +98,12 @@ target "wikibase" {
 
 target "wikibase-release" {
   inherits = ["wikibase-base"]
-  tags = distinct(flatten(concat(
-    [
-      image_tags(IMAGE_VERSION),
-      image_tags(split(".", IMAGE_VERSION)[0]),
-      image_tags(join(".", slice(split(".", IMAGE_VERSION), 0, 2))),
-      image_tags("mw${MEDIAWIKI.version}")
-    ],
-    [for tag in TAGS : image_tags(tag)]
-  )))
+  tags = distinct(flatten([
+    image_tags(IMAGE_VERSION),
+    image_tags(split(".", IMAGE_VERSION)[0]),
+    image_tags(join(".", slice(split(".", IMAGE_VERSION), 0, 2))),
+    image_tags("mw${MEDIAWIKI.version}")
+  ]))
 }
 
 group "default" {
