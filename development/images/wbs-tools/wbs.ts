@@ -5,6 +5,7 @@ import { registerInstallCommand } from './commands/install.js';
 import { registerResetCommand } from './commands/reset.js';
 import { registerStatusCommand } from './commands/status.js';
 import { registerUpCommand } from './commands/up.js';
+import { registerUpdateCommand } from './commands/update.js';
 import { IncompleteConfigurationError } from './lib/compose.js';
 import { versionText } from './lib/version.js';
 import { captureProcessOutputInWbsLog } from './lib/wbs-log.js';
@@ -22,6 +23,7 @@ async function main(): Promise<void> {
 	registerInstallCommand( program );
 	registerUpCommand( program );
 	registerDownCommand( program );
+	registerUpdateCommand( program );
 	registerStatusCommand( program );
 	registerResetCommand( program );
 

@@ -227,3 +227,7 @@ export async function reset( options: ResetOptions ): Promise<void> {
 		rmSync( envFile, { force: true } );
 	}
 }
+
+export async function update( options: any ): Promise<void> {
+	console.log("updating");
+}
