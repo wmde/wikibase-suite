@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseEnvContent } from './validation.js';
 import { captureProcess, runProcess } from './command-runner.js';
 import { readPreviewTag } from './preview-images.js';
+import { checkForUpdates } from '../lib/update-check.js';
 
 export type SuiteOptions = {
 	update?: boolean;
@@ -24,7 +25,7 @@ export type ComposeConfiguration = {
 export const INSTALL_GUIDANCE = 'Wikibase Suite does not appear to be installed. Run "wbs install" to install.';
 const PREVIEW_INSTALL_GUIDANCE = 'Run "wbs install" to select images for this preview.';
 
-const repositoryRoot = process.env.WBS_DIR || '/app/wbs';
+export const repositoryRoot = process.env.WBS_DIR || '/app/wbs';
 const envFile = process.env.ENV_FILE_PATH || join( repositoryRoot, '.env' );
 export const IMAGE_OVERRIDE_FILE = '.wbs/images.override.yml';
 const localSettingsFile = join( repositoryRoot, 'config/LocalSettings.php' );
@@ -229,5 +230,9 @@ export async function reset( options: ResetOptions ): Promise<void> {
 }
 
 export async function update( options: any ): Promise<void> {
-	console.log("updating");
+	const { installed, nextMinor, nextMajor } = await checkForUpdates();
+	console.log("Updating...");
+	console.log({installed});
+	console.log({nextMinor});
+	console.log({nextMajor});
 }
