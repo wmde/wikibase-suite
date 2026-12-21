@@ -4,7 +4,7 @@ export const installerWebContainer = process.env.WBS_INSTALLER_CONTAINER_NAME ||
 	'wikibase-suite-installer-webserver';
 export const installerWorkerContainer = process.env.WBS_INSTALLER_WORKER_CONTAINER_NAME ||
 	'wikibase-suite-installer-worker';
-const installerLabel = 'org.wikibase-suite.installer';
+export const installerLabel = 'org.wikibase-suite.installer';
 
 export type InstallerSession = {
 	kind: 'cli' | 'web';

@@ -8,12 +8,12 @@ WBS Tools is currently published for the Installer. Its shared configuration and
 
 The source is divided by responsibility: `commands/` defines workflows, `cli/` contains terminal interaction, `web/` contains the Installer server and client, and `lib/` contains shared configuration and lifecycle behavior.
 
-From `development/`, run the Installer with live reload or use mock mode for UI work that must not write configuration or start services:
+From the repository root, run the installer with live reload. Use mock mode to simulate success or failure in the browser.
 
 ```bash
-wbs-dev installer-dev web
-wbs-dev installer-dev web --mock
-wbs-dev installer-dev web --mock failure
+./wbs --dev install --web --local
+./wbs --dev install --web --local --mock
+./wbs --dev install --web --local --mock failure
 ```
 
 Run its integration suite:

@@ -5,7 +5,7 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
-		"test:wbs-dev-tools": "mocha --import=tsx \"{wbs-dev.spec.ts,commands/**/*.spec.ts,lib/**/*.spec.ts}\"",
+		"test:wbs-dev-tools": "mocha --import=tsx \"{wbs-dev.spec.ts,commands/**/*.spec.ts,lib/**/*.spec.ts,images/wbs-tools/dev/**/*.spec.ts}\"",
 		"typecheck:wbs-dev": "tsc -p tsconfig.wbs-dev.json"
 	},
 	"devDependencies": {

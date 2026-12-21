@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { registerBuildCommand } from './commands/build/command.js';
 import { registerInstallCommand } from './commands/install/command.js';
-import { registerInstallerDevCommand } from './commands/installer-dev/command.js';
 import { registerLintCommand } from './commands/lint/command.js';
 import { registerReleaseCommand } from './commands/release/command.js';
 import { registerTestCommand } from './commands/test/command.js';
@@ -28,7 +27,6 @@ async function main(): Promise<void> {
 
 	registerBuildCommand(program, context);
 	registerInstallCommand(program, context);
-	registerInstallerDevCommand(program, context);
 	registerTestCommand(program, context);
 	registerLintCommand(program, context);
 	registerUpdateCommand(program, context);
@@ -43,7 +41,6 @@ async function main(): Promise<void> {
 			'',
 			'Examples:',
 			'  wbs-dev build',
-			'  wbs-dev installer-dev web',
 			'  wbs-dev test',
 			'  wbs-dev lint',
 			'  wbs-dev update wikibase quickstatements',

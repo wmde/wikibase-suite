@@ -34,12 +34,6 @@ describe('wbs-dev command contracts', () => {
 		);
 	});
 
-	it('exposes browser installer development', () => {
-		const web = cli('installer-dev', 'web', '--help');
-		assert.equal(web.status, 0, web.stderr);
-		assert.match(web.stdout, /--mock/u);
-	});
-
 	it('exposes one combined update workflow', () => {
 		const update = cli('update', '--help');
 		assert.equal(update.status, 0, update.stderr);

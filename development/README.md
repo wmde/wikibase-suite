@@ -73,7 +73,15 @@ wbs-dev build wikibase
 
 `./wbs down` preserves the source image selection. Removing instance data with `./wbs reset` also clears the generated image selection. See the [reset documentation](../docs/operate/reset.md) for what reset can remove.
 
-When changing WBS Tools itself, build the local Tools image and select it for the command you’re testing.
+When editing WBS Tools commands, use `./wbs --dev` from the repository root to run the current TypeScript source in the dev container. Rerun after each edit to pick up the changes.
+
+```bash
+./wbs --dev status
+```
+
+For a longer development session, export `WBS_TOOLS_DEV=true` to enable source mode for every `wbs` invocation in that shell. Each invocation announces development mode on stderr. Run `unset WBS_TOOLS_DEV` to return to the image selected by the checkout.
+
+To test the packaged Tools image and host launcher, build and select the image explicitly.
 
 ```bash
 wbs-dev build wbs-tools
@@ -93,21 +101,21 @@ The command checks supported upstream dependencies, proposes release versions, a
 
 The installer begins with a host-side bootstrap script that checks the environment, obtains the selected WBS checkout and tools image, and then delegates configuration and installation to the containerized WBS Tools application. See the [WBS Tools image overview](./images/wbs-tools/README.md) for its scope and architecture.
 
-For browser UI development, `wbs-dev` provides a dedicated local harness. It starts the installer from the current checkout with live reload, without requiring an already running Suite instance:
+From the repository root, start the browser installer from source with live reload:
 
 ```bash
-wbs-dev installer-dev web
+./wbs --dev install --web --local
 ```
 
-This uses local test domains and the normal host launch scripts, so completing the installer performs a real local Suite installation.
+This builds the local images needed by the instance and uses local test domains. Completing the installer performs a real local Suite installation. The web interface listens on port 8888 by default. Set `WBS_INSTALLER_PORT` to use a different port.
 
 For UI and UX work that should not write configuration or start Suite services, use mock mode:
 
 ```bash
-wbs-dev installer-dev web --mock
+./wbs --dev install --web --local --mock
 ```
 
-Mock mode uses the same live development server, makes the progress steps clickable, and runs normal form validation. Starting installation emits an accelerated, realistic installation log through the completed screen, but does not write configuration, signal the host launch scripts, or start Suite services.
+Mock mode uses the same live development server and runs normal form validation. It starts with a fresh configuration in temporary storage, even if the checkout already has an installation. Submitting the form keeps settings in memory and shows simulated progress. Use `--mock failure` to exercise the failure screen.
 
 ## Local overrides
 
