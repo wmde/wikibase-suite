@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
-# shellcheck source=development/lib/dev-container-host.sh
+# shellcheck source-path=SCRIPTDIR source=../../../lib/dev-container-host.sh
 source lib/dev-container-host.sh
 load_dev_environment
 
