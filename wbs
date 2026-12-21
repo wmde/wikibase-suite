@@ -150,6 +150,17 @@ main() {
   export ENV_FILE_PATH="${ENV_FILE_PATH:-$WBS_DIR/.env}"
   export WBS_LOG_PATH="${WBS_LOG_PATH:-$WBS_STATE_DIR/logs/wbs.log}"
   export INSTALLATION_LOG_PATH="${INSTALLATION_LOG_PATH:-$WBS_STATE_DIR/logs/installation.log}"
+
+  local tools_dev="${WBS_TOOLS_DEV:-false}"
+  if [[ "${1:-}" == --dev ]]; then
+    tools_dev=true
+    shift
+  fi
+  if [[ "$tools_dev" == true ]]; then
+    printf '%s\n' 'WBS Tools development mode: running from this checkout.' >&2
+    exec bash "$SCRIPTS_DIR/../development/images/wbs-tools/dev/launch-on-host.sh" "$@"
+  fi
+
   # shellcheck disable=SC1091
   source "$SCRIPTS_DIR/_logging.sh"
   # shellcheck disable=SC1091
@@ -174,7 +185,7 @@ main() {
         ;;
     esac
   fi
-  ensure_wbs_tools_image " For a source checkout, run wbs-dev install to build and install locally."
+  ensure_wbs_tools_image " Retry the same command with ./wbs --dev."
   add_wbs_to_path
   run_wbs_tools "$@"
 }

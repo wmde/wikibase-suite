@@ -5,6 +5,7 @@
 !images/wbs-tools/
 !images/wbs-tools/**
 images/wbs-tools/.DS_Store
+images/wbs-tools/dev/
 images/wbs-tools/dist
 images/wbs-tools/node_modules
 images/wbs-tools/web/public/assets

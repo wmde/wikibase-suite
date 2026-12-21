@@ -129,6 +129,37 @@ exit 0
 		}
 	});
 
+	it('selects source mode by flag or environment and forwards the command', () => {
+		const fixture = mkdtempSync(join(tmpdir(), 'wbs-tools-source-'));
+		try {
+			const launcher = join(fixture, 'wbs');
+			writeFileSync(launcher, readFileSync(resolve('../wbs')), { mode: 0o755 });
+			mkdirSync(join(fixture, 'scripts'));
+			mkdirSync(join(fixture, 'development/images/wbs-tools/dev'), { recursive: true });
+			writeFileSync(
+				join(fixture, 'development/images/wbs-tools/dev/launch-on-host.sh'),
+				'#!/bin/sh\nprintf "%s\\n" "$@"\nexit 23\n',
+				{ mode: 0o755 }
+			);
+			for (const [mode, prefix] of [['false', ['--dev']], ['true', []]] as const) {
+				const result = spawnSync(launcher, [...prefix, 'up', '--update'], {
+					encoding: 'utf8',
+					env: {
+						...process.env,
+						SCRIPTS_DIR: '',
+						WBS_DIR: '',
+						WBS_TOOLS_DEV: mode
+					}
+				});
+				assert.equal(result.status, 23, result.stderr);
+				assert.equal(result.stdout, 'up\n--update\n');
+				assert.equal(result.stderr, 'WBS Tools development mode: running from this checkout.\n');
+			}
+		} finally {
+			rmSync(fixture, { recursive: true, force: true });
+		}
+	});
+
 	it('uses its own checkout and pulls a missing tools image when invoked through a PATH symlink', () => {
 		const fixture = mkdtempSync(join(tmpdir(), 'wbs-tools-runtime-'));
 		const dockerLog = join(fixture, 'docker.log');
@@ -212,7 +243,7 @@ fi
 			assert.notEqual(result.status, 0);
 			assert.match(
 				readFileSync(logPath, 'utf8'),
-				/Could not pull example\/wbs-tools:missing\. For a source checkout, run wbs-dev install to build and install locally\./u
+				/Could not pull example\/wbs-tools:missing\. Retry the same command with \.\/wbs --dev\./u
 			);
 		} finally {
 			rmSync(fixture, { recursive: true, force: true });

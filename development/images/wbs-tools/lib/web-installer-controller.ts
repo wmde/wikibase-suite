@@ -15,6 +15,7 @@ import {
 	type ExistingInstallState
 } from './installation-state.js';
 import {
+	installerLabel,
 	installerWebContainer,
 	installerWorkerContainer,
 	stopInstallerSession
@@ -25,6 +26,7 @@ export type WebInstallerOptions = {
 	configurationOnly: boolean;
 	local: boolean;
 	debug: boolean;
+	mock: boolean;
 };
 
 const repositoryRoot = process.env.WBS_DIR || '/app/wbs';
@@ -125,8 +127,10 @@ function sharedWorkerArgs(): string[] {
 }
 
 async function startWorker( debug: boolean ): Promise<void> {
+	const sessionLabel = process.env.INSTALLER_DEV === 'true' ? [ '--label', `${ installerLabel }=web` ] : [];
 	await runProcess( 'docker', [
 		'run', '-d', '--name', installerWorkerContainer, '--network', 'none',
+		...sessionLabel,
 		'-e', `LAUNCH_TRIGGER_PATH=${ triggerPath }`,
 		...sharedWorkerArgs(), toolsImage,
 		'node', '/app/dist/wbs.js', 'install', 'worker'
@@ -138,11 +142,11 @@ async function startDevelopmentServer(
 	code: string,
 	selfSigned: boolean,
 	serverIp: string,
-	installState: string,
+	installState: ExistingInstallState,
 	options: WebInstallerOptions
 ): Promise<void> {
-	const mock = process.env.INSTALLER_DEV_MOCK === 'true';
-	if ( !mock ) {
+	const useWorker = !options.mock && !options.configurationOnly;
+	if ( useWorker ) {
 		await startWorker( options.debug );
 	}
 	showUrl( host, code, selfSigned );
@@ -152,6 +156,7 @@ async function startDevelopmentServer(
 			env: {
 				...process.env,
 				SERVER_IP: serverIp,
+				CONFIGURE_ONLY: String( options.configurationOnly ),
 				EXISTING_INSTALL_STATE: installState,
 				DEV_SERVER: 'true',
 				INSTALLER_ACCESS_CODE: code,
@@ -160,7 +165,9 @@ async function startDevelopmentServer(
 			}
 		} );
 	} finally {
-		await stopInstallerSession();
+		if ( useWorker ) {
+			await captureProcess( 'docker', [ 'rm', '-fv', installerWorkerContainer ] );
+		}
 	}
 }
 
@@ -177,15 +184,19 @@ function showUrl( host: string, code: string, selfSigned: boolean ): void {
 }
 
 export async function launchWebInstaller( options: WebInstallerOptions ): Promise<void> {
-	const serverIp = await resolveServerIp( options.local );
-	const host = options.local ? 'localhost' :
+	const localServer = options.local || options.mock;
+	const serverIp = await resolveServerIp( localServer );
+	const host = localServer ? 'localhost' :
 		`wbs-installer-${ randomBytes( 4 ).toString( 'hex' ) }.${ serverIp }.nip.io`;
 	const code = accessCode();
-	const installState = await existingInstallState();
+	const devServer = process.env.INSTALLER_DEV === 'true';
+	const installState = options.mock ? 'none' : await existingInstallState();
 	console.log( '🔧 Launching web-based installer...' );
 	console.log();
-	const selfSigned = await provisionCertificate( host, options.local, options.debug );
-	await stopInstallerSession();
+	const selfSigned = await provisionCertificate( host, localServer, options.debug );
+	if ( !devServer ) {
+		await stopInstallerSession();
+	}
 	mkdirSync( join( stateRoot, 'logs' ), { recursive: true } );
 	for ( const path of [ envFile, wbsLog ] ) {
 		if ( !existsSync( path ) ) {
@@ -194,7 +205,7 @@ export async function launchWebInstaller( options: WebInstallerOptions ): Promis
 	}
 	rmSync( installationLog, { force: true } );
 	rmSync( triggerPath, { force: true } );
-	if ( process.env.INSTALLER_DEV === 'true' ) {
+	if ( devServer ) {
 		await startDevelopmentServer(
 			host, code, selfSigned, serverIp, installState, options
 		);
