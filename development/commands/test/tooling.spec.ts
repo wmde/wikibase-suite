@@ -243,7 +243,7 @@ fi
 			assert.notEqual(result.status, 0);
 			assert.match(
 				readFileSync(logPath, 'utf8'),
-				/Could not pull example\/wbs-tools:missing\. For a source checkout, run wbs-dev install to build and install locally\./u
+				/Could not pull example\/wbs-tools:missing\. Retry the same command with \.\/wbs --dev\./u
 			);
 		} finally {
 			rmSync(fixture, { recursive: true, force: true });

@@ -185,7 +185,7 @@ main() {
         ;;
     esac
   fi
-  ensure_wbs_tools_image " For a source checkout, run wbs-dev install to build and install locally."
+  ensure_wbs_tools_image " Retry the same command with ./wbs --dev."
   add_wbs_to_path
   run_wbs_tools "$@"
 }
