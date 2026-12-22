@@ -1,3 +1,9 @@
+# 2.2.1 (2026-12-22)
+
+## Dependency updates
+
+- Query Service from 0.3.165 to 0.3.167.
+
 # 2.2.0 (2026-08-06)
 
 ## Dependency updates

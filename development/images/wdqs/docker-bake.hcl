@@ -1,7 +1,7 @@
 # Query Service image manifest. Runtime build policy is supplied by wbs-dev.
 
 variable "IMAGE_NAME" { default = "wdqs" }
-variable "IMAGE_VERSION" { default = "2.2.0" }
+variable "IMAGE_VERSION" { default = "2.2.1" }
 variable "IMAGE_REPOSITORY" { default = "wikibase/wdqs" }
 variable "TAGS" {
   type    = list(string)
@@ -14,7 +14,7 @@ variable "WDQS" {
     kind            = "github-tags"
     repo            = "https://github.com/wikimedia/wikidata-query-rdf.git"
     tag_prefix      = "query-service-parent-"
-    version         = "0.3.165"
+    version         = "0.3.167"
     distribution    = "https://gitlab.wikimedia.org/api/v4/projects/2745/packages/maven/org/wikidata/query/rdf/service/{version}/service-{version}-dist.tar.gz"
   }
 }
