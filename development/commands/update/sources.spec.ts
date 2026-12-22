@@ -21,7 +21,6 @@ const WIKIBASE_IMAGE = resolve('images/wikibase');
 const QUICKSTATEMENTS_MANIFEST = resolve(
 	'images/quickstatements/docker-bake.hcl'
 );
-const WDQS_MANIFEST = resolve('images/wdqs/docker-bake.hcl');
 const originalFetch = globalThis.fetch;
 
 const pinManifest = (value: string) =>
@@ -284,6 +283,16 @@ describe('Bake source pins', () => {
 });
 
 describe('other source update providers', () => {
+	const wdqsManifest = `variable "WDQS" {
+  default = {
+    repo         = "https://github.com/wikimedia/wikidata-query-rdf.git"
+    tag_prefix   = "query-service-parent-"
+    version      = "0.3.165"
+    distribution = "https://example.test/service-{version}-dist.tar.gz"
+  }
+}
+`;
+
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
 	});
@@ -337,10 +346,9 @@ describe('other source update providers', () => {
 			note: (_title, lines) => notes.push(...lines),
 			info: () => undefined
 		};
-		const contents = readFileSync(WDQS_MANIFEST, 'utf8');
-		const result = await wdqsSourceProvider.plan(contents, interaction);
+		const result = await wdqsSourceProvider.plan(wdqsManifest, interaction);
 
-		assert.deepEqual(result, { contents, changes: [] });
+		assert.deepEqual(result, { contents: wdqsManifest, changes: [] });
 		assert.ok(
 			notes.some((line) =>
 				line.includes(
@@ -351,9 +359,8 @@ describe('other source update providers', () => {
 	});
 
 	it('describes Query Service changes without rediscovering upstream state', () => {
-		const previous = readFileSync(WDQS_MANIFEST, 'utf8');
-		const next = replaceVariable(previous, 'WDQS.version', '0.3.166');
-		assert.deepEqual(wdqsSourceProvider.describeChanges(previous, next), [
+		const next = replaceVariable(wdqsManifest, 'WDQS.version', '0.3.166');
+		assert.deepEqual(wdqsSourceProvider.describeChanges(wdqsManifest, next), [
 			{
 				variable: 'WDQS.version',
 				description: 'Query Service',
