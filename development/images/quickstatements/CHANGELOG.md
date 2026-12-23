@@ -1,3 +1,9 @@
+# 1.2.5 (2026-11-30)
+
+## Dependency updates
+
+- MagnusTools master ([Diff](https://codeberg.org/magnusmanske/magnustools/compare/a07c9518986cf48064bfbc4a229cf12a37f6e8a2...2bd9b6785b4c28cf2d974adae5354b1e9b336ddb)).
+
 # 1.2.4 (2026-11-19)
 
 ## Dependency updates

@@ -1,7 +1,7 @@
 # Query Service frontend image manifest. Runtime policy is supplied by wbs-dev.
 
 variable "IMAGE_NAME" { default = "wdqs-frontend" }
-variable "IMAGE_VERSION" { default = "2.2.2" }
+variable "IMAGE_VERSION" { default = "2.2.3" }
 variable "IMAGE_REPOSITORY" { default = "wikibase/wdqs-frontend" }
 variable "TAGS" {
   type    = list(string)
@@ -14,7 +14,7 @@ variable "WDQS_QUERY_GUI" {
     name     = "Wikidata Query GUI"
     repo     = "https://gitlab.wikimedia.org/repos/wmde/wikidata-query-gui.git"
     ref      = "refs/heads/main"
-    commit   = "046c3e036074a66ccc00f902afd669971c2fcdc4"
+    commit   = "a3b706b28fc8cad60b85825044e91b9fcb09d65e"
   }
 }
 

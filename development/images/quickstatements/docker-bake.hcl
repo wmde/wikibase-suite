@@ -1,7 +1,7 @@
 # QuickStatements image manifest. Runtime build policy is supplied by wbs-dev.
 
 variable "IMAGE_NAME" { default = "quickstatements" }
-variable "IMAGE_VERSION" { default = "1.2.4" }
+variable "IMAGE_VERSION" { default = "1.2.5" }
 variable "IMAGE_REPOSITORY" { default = "wikibase/quickstatements" }
 variable "TAGS" {
   type    = list(string)
@@ -25,9 +25,9 @@ variable "MAGNUSTOOLS" {
     name           = "MagnusTools"
     repo           = "https://codeberg.org/magnusmanske/magnustools.git"
     ref            = "refs/heads/master"
-    commit         = "a07c9518986cf48064bfbc4a229cf12a37f6e8a2"
+    commit         = "2bd9b6785b4c28cf2d974adae5354b1e9b336ddb"
     archive        = "https://codeberg.org/magnusmanske/magnustools/archive/{commit}.tar.gz"
-    archive_sha256 = "3d5fc7d9bcad80e90b11bd37ebface38a6989850b960878ba262af147ed4557a"
+    archive_sha256 = "82dc90abf43c4fa15a8e4d49b646d0532eea75dc0f306f548763ed089efc0bc0"
   }
 }
 
@@ -43,7 +43,7 @@ variable "COMPOSER_IMAGE" {
 variable "PHP_IMAGE" {
   default = {
     image  = "php"
-    tag    = "8.3.37-apache-bookworm"
+    tag    = "8.5.13-apache-bookworm"
     source = "https://hub.docker.com/_/php"
     info   = "https://www.php.net/supported-versions.php"
   }
