@@ -68,21 +68,25 @@ async function resetExistingSuite(): Promise<boolean> {
 }
 
 export async function configure( options: ConfigureOptions ): Promise<ConfigureResult | false> {
+	const mock = options.web && process.env.INSTALLER_DEV === 'true' &&
+		process.env.INSTALLER_DEV_MOCK === 'true';
 	process.env.LOCALHOST = String( options.local );
 	process.env.DEBUG = String( options.debug );
-	const requestedKind = options.web ? 'web' : 'cli';
-	if ( !await claimInstallation( requestedKind ) ) {
-		return false;
-	}
-	if ( options.configurationOnly !== true && !await resetExistingSuite() ) {
-		return false;
+	if ( !mock ) {
+		if ( !await claimInstallation( options.web ? 'web' : 'cli' ) ) {
+			return false;
+		}
+		if ( options.configurationOnly !== true && !await resetExistingSuite() ) {
+			return false;
+		}
 	}
 	if ( options.web ) {
 		const { launchWebInstaller } = await import( '../lib/web-installer-controller.js' );
 		await launchWebInstaller( {
 			configurationOnly: options.configurationOnly === true,
 			local: options.local,
-			debug: options.debug
+			debug: options.debug,
+			mock
 		} );
 		return { generatedPasswords: { admin: false, database: false } };
 	}
